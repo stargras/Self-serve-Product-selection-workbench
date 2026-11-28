@@ -2,7 +2,9 @@
 
 本仓库保存妙搭选品工作台和罗盘本机采集器，用于后续按轮修改、查看差异和恢复版本。
 
-当前基线：`baseline-v0.3-20261128`。来源为 `miaoda-customer-handoff-v03-20261126.zip`。
+远端基线：[baseline/v0.3-20261128](https://github.com/zweixin798/Self-serve-Product-selection-workbench/tree/baseline/v0.3-20261128)，提交 `d4d662d`。原本地归档标签为 `baseline-v0.3-20261128`。来源为 `miaoda-customer-handoff-v03-20261126.zip`。
+
+完整基线已保存到此私有仓库；原本地与远端提交编号不同，文件树哈希一致。后续从远端 `main` 建立工作分支，见 [GitHub 同步记录](docs/baseline/GITHUB_SYNC.md)。
 这是交付包快照，不代表已核实 11 月 28 日线上应用或用户电脑的最新状态。原交付包没有 Git 历史，本仓库建立新的初始提交；历史云端提交仅记录在来源说明中。
 
 ## 运行方式
