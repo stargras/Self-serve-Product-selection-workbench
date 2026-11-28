@@ -1,0 +1,258 @@
+@@@@@@@@@@ 选品工作台五步向导收尾（含 record-only/门禁/两口径/决定身份修复）最终完整日志 @@@@@@@@@@
+时间: 2026-11-26 12:06:41 CST
+
+### 0. 版本与工作区 ###
+$ git rev-parse HEAD
+7f511d3b762ff49b0c356c30dbdc1df2e67d83e3
+$ git status --porcelain
+ M client/src/pages/selection-workbench/SelectionWorkbench.tsx
+ M client/src/pages/selection-workbench/interface.ts
+ M client/src/pages/selection-workbench/wizard-state.ts
+
+### 1. dist/client/index.html 构建前入口 ###
+client/src/index.tsx?t=1795665945115
+
+### 2. TypeScript ###
+$ npx tsc --noEmit --project tsconfig.app.json
+(node:37864) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+TSC_EXIT=0
+
+### 3. ESLint（真实存在的4个改动/新增文件，均 .ts/.tsx）###
+$ npx eslint interface.ts SelectionWorkbench.tsx CollectorPanel.tsx wizard-state.ts --quiet
+(node:37924) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:37936) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ESLINT_EXIT=0
+
+### 4. Stylelint ###
+$ npx stylelint legacy.css --quiet
+(node:37973) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:37985) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+STYLELINT_EXIT=0
+
+### 5. wizard-state 纯函数回归（含 hasRun=false 且 picked>0 时 3/4/5 全阻止边界，完整 TAP）###
+$ node --test /tmp/wizard-state.test.mjs
+(node:38009) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# (node:38015) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:38015) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/gem/workspace/code/client/src/pages/selection-workbench/wizard-state.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /home/gem/workspace/code/package.json.
+# Subtest: 空数据：第一步放行，第二步锁定且原因明确，下一步禁用
+ok 1 - 空数据：第一步放行，第二步锁定且原因明确，下一步禁用
+  ---
+  duration_ms: 0.863077
+  type: 'test'
+  ...
+# Subtest: 有数据但未筛选：不能跳过校验进入第三步显示旧候选
+ok 2 - 有数据但未筛选：不能跳过校验进入第三步显示旧候选
+  ---
+  duration_ms: 0.170304
+  type: 'test'
+  ...
+# Subtest: 有效筛选后第三步可达；未勾选时第四步锁定
+ok 3 - 有效筛选后第三步可达；未勾选时第四步锁定
+  ---
+  duration_ms: 0.095273
+  type: 'test'
+  ...
+# Subtest: 第五步在无勾选且无决策时锁定，有决策后放行
+ok 4 - 第五步在无勾选且无决策时锁定，有决策后放行
+  ---
+  duration_ms: 0.080269
+  type: 'test'
+  ...
+# Subtest: 第三步主动作：0 款禁用并解释，有勾选显示数量
+ok 5 - 第三步主动作：0 款禁用并解释，有勾选显示数量
+  ---
+  duration_ms: 0.18761
+  type: 'test'
+  ...
+# Subtest: 视图派生：1-3 共享 input，4=analysis，5=library
+ok 6 - 视图派生：1-3 共享 input，4=analysis，5=library
+  ---
+  duration_ms: 0.118777
+  type: 'test'
+  ...
+# Subtest: 完成态只来自真实状态而非访问：换数据使筛选/勾选完成态失效
+ok 7 - 完成态只来自真实状态而非访问：换数据使筛选/勾选完成态失效
+  ---
+  duration_ms: 0.162082
+  type: 'test'
+  ...
+# Subtest: 状态序列：当前步 current，未达前置 locked，含完成标记
+ok 8 - 状态序列：当前步 current，未达前置 locked，含完成标记
+  ---
+  duration_ms: 0.17428
+  type: 'test'
+  ...
+# Subtest: isWizardStep 仅接受 1-5
+ok 9 - isWizardStep 仅接受 1-5
+  ---
+  duration_ms: 0.2621
+  type: 'test'
+  ...
+# Subtest: 筛选中第二步主动作显示忙碌且禁用，阻止重复提交
+ok 10 - 筛选中第二步主动作显示忙碌且禁用，阻止重复提交
+  ---
+  duration_ms: 0.374058
+  type: 'test'
+  ...
+# Subtest: 筛选失效但旧名单保留(picked>0)：第3/4/5步全部阻止，完成态不成立，文案提示重新筛选
+ok 11 - 筛选失效但旧名单保留(picked>0)：第3/4/5步全部阻止，完成态不成立，文案提示重新筛选
+  ---
+  duration_ms: 0.20792
+  type: 'test'
+  ...
+# Subtest: 重新生成有效候选后：保留的旧勾选重新放行第3/4/5步
+ok 12 - 重新生成有效候选后：保留的旧勾选重新放行第3/4/5步
+  ---
+  duration_ms: 0.125407
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 113.550403
+WIZARD_TEST_EXIT=0
+
+### 6. 原规则测试 tests/selection-rules（完整 TAP，rules 零改动）###
+$ node --test tests/selection-rules/*.test.ts
+TAP version 13
+ok 1 - 同 ID 跨来源互补：保留两个 ID，缺字段补齐，冲突保留原值并报告
+ok 2 - 合并纯函数：无 ID 无链接的行独立保留，不互相补字段
+ok 3 - 无 ID 同名异规格：不合并，独立保留且 sourceRow 唯一
+ok 4 - 序列列名兼容 en/em dash 与普通连字符，parseCSV 能解析 3–7 日序列
+ok 5 - 跟款基线测款，今/昨 0.8 通过、低于 0.8 回落淘汰
+ok 6 - 跟款达人 10/11/30/31 分档
+ok 7 - 昨日低于跟款分界：淘汰且首因为进入条件，独立建议切回潜力股（不进观察候选）
+ok 8 - 跟款模式下昨日未达门槛的家电商品，首因仍是模式进入条件而非家电好评
+ok 9 - 跟款缺 3–7 日序列时需求分为 null，不宣称持续增长
+ok 10 - 跟款沿用共享门槛：佣金不足淘汰、家电好评不足淘汰
+ok 11 - 缺拿货价时跟款利润分为 null，不编造
+ok 12 - 普通好评率 85 进观察、90 通过
+ok 13 - 家电好评率不放宽，89% 淘汰
+ok 14 - 佣金 29.9 淘汰、30 通过、50 标高佣金且不覆盖通过
+ok 15 - 昨日0今日3 噪声淘汰；昨日0今日50 从零起量通过且无 Infinity
+ok 16 - 昨日销量 1000 不达潜力股进入门槛：淘汰且首因为进入条件，另给切换建议而非观察
+ok 17 - 缺佣金、缺今昨销量判数据不可用；周窗口不冒充今昨
+ok 18 - 缺好评率、缺达人数进观察而非伪造通过
+ok 19 - 突增不足 2 倍淘汰、扎堆达人超 10 淘汰
+ok 20 - 排除词命中即淘汰，仿品/客群空词表标缺口不淘汰
+ok 21 - 潜力股：利润 50 不通过（低于关键维 70 且低于通过线 60）
+ok 22 - 潜力股：利润 69 不通过（未达关键维 70）
+ok 23 - 潜力股：全维 60 但需求 69 不通过（需求未达关键维 70）
+ok 24 - 潜力股：恰好达线（全维 60，需求/利润 70）才建议测款
+ok 25 - 潜力股：任一维 39 直接淘汰
+ok 26 - 潜力股：缺证据（有效分 null）只能待核，不能通过
+ok 27 - 跟款：差异化 69 不通过（未达关键维 70，但 ≥60 给观察而非淘汰）
+ok 28 - 跟款：差异化 59（< 通过线 60）直接不建议跟款
+ok 29 - 跟款：缺 3–7 日序列导致需求 null，整体待核不通过
+ok 30 - 跟款：全维达标且无待核才建议跟款
+ok 31 - 跟款（原文第6节）：差异化/利润≥70，其余三维仅≥40 即可建议跟款，不要求全维≥60
+ok 32 - 跟款：利润 69 未达关键维 70，给观察而非通过
+ok 33 - 跟款：任一维 39（低于淘汰线40）直接不建议
+ok 34 - parsePercent 辨识百分数、小数比例与缺值，缺值不当 0
+ok 35 - buildMetricRange 区间中值试算并保留上下界
+ok 36 - resolveSalesCaliber 显式 24h 优先且可比，日历今昨标未校齐，周窗口不冒充今昨
+ok 37 - salesRatio 昨日为 0 不输出 Infinity，标记从零起量
+ok 38 - detectAppliance 家电类目命中，但洗衣机专用洗衣袋不误判
+ok 39 - dedupeProducts 产品 ID 优先、链接次之，品名相似不合并，报告重复数
+ok 40 - 佣金收入原式：售价×佣金率−样品−运费−售后，毛佣金不等于净利润
+ok 41 - 任一成本缺失：净收入待核为 null，毛佣金仍可算，缺项不按 0
+ok 42 - 售价或佣金率缺失：毛佣金与净收入都待核
+ok 43 - 拿货毛利：售价−拿货价；拿货价未知待核，禁止按 0
+ok 44 - 综合复核：成本不齐时不可声称确定价格/利润优势
+ok 45 - 初评分需求分按公式且封顶，从零起量为 100，缺倍数为 null
+ok 46 - 初评分利润分照附件公式，缺佣金为 null
+ok 47 - 五维缺证据维度为 null 且建议待核，不建议直接测款
+ok 48 - 默认配置通过校验，破坏阈值后报错；指纹随模式变化
+ok 49 - 配置短哈希能区分阈值修改与词表新增，默认配置稳定
+ok 50 - 罗盘页码范围 1–20 校验：合法、越界、起始大于结束
+ok 51 - 运行时能力协商：旧服务无 capabilities 拦截起始页>1，新服务按能力放行
+ok 52 - 同产品 ID 补数不丢、冲突可见、缺值不覆盖、匹配不到计数
+ok 53 - 同名不同规格、无共同 ID/链接不会被补数合并
+ok 54 - 三平台比价缺规格/日期/价格只标待核，不自动算价格优势
+ok 55 - 字段覆盖率统计必需字段缺口
+1..55
+# tests 55
+# pass 55
+# fail 0
+RULE_TEST_EXIT=0
+
+### 7. 生产构建（临时 outDir，不覆盖 dist/client 开发 HTML）###
+$ NODE_ENV=production npx vite build --config vite.config.ts --outDir /tmp/wb-final-build3 --emptyOutDir
+(node:38086) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:38098) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+vite v8.2.2 building client environment for production...
+transforming...
+(node:38098) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/gem/workspace/code/tailwind.config.ts?id=1795666011065 is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/gem/workspace/code/package.json.
+✓ 3726 modules transformed.
+rendering chunks...
+
+ WARN  inlineDynamicImports option is ignored because codeSplitting: false is set.
+
+[miaoda-polyfill] generated assets/polyfills.js (53KB)
+SourceMapUploadPlugin: Starting sourcemap consolidation process...
+SourceMapUploadPlugin: Consolidated assets/index-BhBOClyY.js.map to /home/gem/workspace/code/dist/sourcemaps/wb-final-build3/assets/index-BhBOClyY.js.map
+SourceMapUploadPlugin: Consolidated assets/radix-Cv86-gy3.js.map to /home/gem/workspace/code/dist/sourcemaps/wb-final-build3/assets/radix-Cv86-gy3.js.map
+computing gzip size...
+../../../../tmp/wb-final-build3/routes.json                              0.04 kB │ gzip:   0.06 kB
+../../../../tmp/wb-final-build3/client/index.html                        5.66 kB │ gzip:   2.08 kB
+../../../../tmp/wb-final-build3/assets/polyfills.js                     54.50 kB
+../../../../tmp/wb-final-build3/assets/index-1ZVjE8HN.css              231.28 kB │ gzip:  35.53 kB
+../../../../tmp/wb-final-build3/assets/rolldown-runtime-hePW80VL.js      0.71 kB │ gzip:   0.42 kB
+../../../../tmp/wb-final-build3/assets/radix-Cv86-gy3.js                74.52 kB │ gzip:  25.95 kB │ map:   358.53 kB
+../../../../tmp/wb-final-build3/assets/index-BhBOClyY.js             1,213.47 kB │ gzip: 405.42 kB │ map: 5,234.14 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 3.70s
+[html-output] Moved: /tmp/wb-final-build3/client/index.html -> /tmp/wb-final-build3/index.html
+[html-output] Minified: /tmp/wb-final-build3/index.html
+BUILD_EXIT=0
+
+### 8. dist/client/index.html 构建后入口（须仍为开发入口）###
+client/src/index.tsx?t=1795665945115
+cleaned /tmp/wb-final-build3
+
+### 9. 服务健康与模块可达（旧错误名 404 原样保留 + 正确 .tsx/adapter 200 复查）###
+$ curl /dev/health
+{"ready":true,"status":"ready"}
+$ curl 旧错误名 CollectorPanel.ts（预期 404，原样保留，不解释为截断）
+CollectorPanel.ts HTTP=404
+$ curl 正确文件名与 adapter（200 复查）
+SelectionWorkbench.tsx HTTP=200
+interface.ts HTTP=200
+wizard-state.ts HTTP=200
+CollectorPanel.tsx HTTP=200
+legacy.css HTTP=200
+collector/collector-adapter.ts HTTP=200
+
+### 10. note 间接 id 差集（profit/report-save-note 为引擎动态创建节点，属预期；其余无静态缺失）###
+(node:38179) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+note 目标在 JSX 缺失: profit-save-note, report-save-note
+
+@@@@@@@@@@ 日志结束 @@@@@@@@@@

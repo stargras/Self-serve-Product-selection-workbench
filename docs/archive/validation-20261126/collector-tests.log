@@ -1,0 +1,191 @@
+✔ actual HTML supports automatic connection and category search (19.326333ms)
+✔ missing account authorization keeps collection disabled after connection (2.377334ms)
+✔ 跨页去重、四窗合并同商品，页数上限显式标记 (218.061083ms)
+✔ 分页重复终止，不在不完整数据上冒充完整成功 (5.354792ms)
+✔ 主榜缺权限与协议变化均失败；风控立即停止，不重试 (109.175959ms)
+✔ 详情无权限独立冷却，basic无权限仍拉7天曲线；缓存按账号隔离 (35.1365ms)
+✔ 取消中断进行中的请求，保留partialResult但不标成功 (3.071792ms)
+✔ 未配置凭据时不向罗盘请求，网络超时与非JSON明确区分 (31.495458ms)
+✔ 页码常量锁定罗盘短视频榜单 1–20 范围 (0.869958ms)
+✔ 旧合同仅传 maxPages 时仍从第 1 页开始，保持向后兼容 (60.20875ms)
+✔ 新合同 startPage=3 endPage=20 只请求第 3–20 页，绝不请求第 1、2 页 (146.430917ms)
+✔ 每件商品记录首次出现的来源页，来源页可追溯 (14.565167ms)
+✔ 非法页码范围被拒绝：起始大于结束、越界、非整数 (2.323375ms)
+✔ 分页重复（无新增商品）提前停止并标记 duplicate_or_empty，不冒充完整成功 (3.225208ms)
+✔ 空页提前停止并标记 empty_page (5.834208ms)
+✔ 总榜在范围内自然穷尽时按 rank_exhausted 停止，第 1 页起才算全榜覆盖 (2.872084ms)
+✔ startPage>1 即使走到榜尾也不算全榜覆盖，明确省略前几页 (14.354958ms)
+✔ 取消中断保留 partialResult，complete 为 false (3.388625ms)
+✖ health 返回分页能力且不泄露任何凭据 (15.687125ms)
+✔ 配对校验纯函数：state 与 origin 白名单边界 (1.7115ms)
+✖ 合法 /pair 返回带 nonce CSP 的配对页，批准前不嵌入口令，且无需鉴权头 (55.631542ms)
+✖ 无 opener 配对：waiting → pending → 明确批准 → 一次领取，沿原口令可加载健康检查 (5.434625ms)
+✖ 批准要求本机页同源和正确 key，白名单远端页面也不能直接批准或取消 (0.495958ms)
+✖ 轮询绑定 Origin、state 和客户端标识，其他允许来源也不能领取口令 (0.362458ms)
+✖ 取消为终态且不返回口令，新 state 可以重新连接 (0.334542ms)
+✖ 待批准和已批准未领取会话到期均不返回口令，重开旧页面不延长 TTL (0.323541ms)
+✖ 非法 origin 与非法 state 的 /pair 一律 403 PAIRING_DENIED (0.274041ms)
+✖ PNA 头仅对允许来源且声明私有网络的预检返回 (0.443042ms)
+✖ 健康检查仍不泄露凭据且包含分页能力 (0.640791ms)
+✔ 中国时区窗口在跨年时仍截止到完整昨日 (33.342084ms)
+✔ 榜单 query 保持原字段顺序和 Python quote_plus 编码 (0.547583ms)
+✔ 金额分转元保留小数、零和缺值，不以中值覆盖区间 (1.214458ms)
+✔ 实采返回 value/unit 对象区间，按 value 读取而不丢销量与金额 (0.640084ms)
+✔ 详情字段路径、日曲线与小时曲线金额单位各自正确 (1.075375ms)
+✔ 类目节点按行业与叶子路径生成，不把全部0作为独立类目 (0.733625ms)
+✔ 真实签名函数在 Mac Node 中生成签名，未运行尾部样例 (13.860625ms)
+✔ 采集 CSV 通过现有 Engine 解析，估价不进入精确客单价，四窗JSON完整保留 (25.698834ms)
+✖ HTTP接口认证、来源控制、真实平台标识、任务取消和并发限制 (19.305708ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 27
+ℹ fail 11
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 669.807958
+
+✖ failing tests:
+
+test at test/pagination.test.mjs:219:1
+✖ health 返回分页能力且不泄露任何凭据 (15.687125ms)
+  Error: listen EPERM: operation not permitted 127.0.0.1
+      at Server.setupListenHandle [as _listen2] (node:net:2368:21)
+      at listenInCluster (node:net:2499:12)
+      at node:net:2728:7
+      at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+    code: 'EPERM',
+    errno: -1,
+    syscall: 'listen',
+    address: '127.0.0.1'
+  }
+
+test at test/pairing.test.mjs:35:1
+✖ 合法 /pair 返回带 nonce CSP 的配对页，批准前不嵌入口令，且无需鉴权头 (55.631542ms)
+  Error: listen EPERM: operation not permitted 127.0.0.1
+      at Server.setupListenHandle [as _listen2] (node:net:2368:21)
+      at listenInCluster (node:net:2499:12)
+      at node:net:2728:7
+      at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+    code: 'EPERM',
+    errno: -1,
+    syscall: 'listen',
+    address: '127.0.0.1'
+  }
+
+test at test/pairing.test.mjs:71:1
+✖ 无 opener 配对：waiting → pending → 明确批准 → 一次领取，沿原口令可加载健康检查 (5.434625ms)
+  Error: listen EPERM: operation not permitted 127.0.0.1
+      at Server.setupListenHandle [as _listen2] (node:net:2368:21)
+      at listenInCluster (node:net:2499:12)
+      at node:net:2728:7
+      at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+    code: 'EPERM',
+    errno: -1,
+    syscall: 'listen',
+    address: '127.0.0.1'
+  }
+
+test at test/pairing.test.mjs:100:1
+✖ 批准要求本机页同源和正确 key，白名单远端页面也不能直接批准或取消 (0.495958ms)
+  Error: listen EPERM: operation not permitted 127.0.0.1
+      at Server.setupListenHandle [as _listen2] (node:net:2368:21)
+      at listenInCluster (node:net:2499:12)
+      at node:net:2728:7
+      at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+    code: 'EPERM',
+    errno: -1,
+    syscall: 'listen',
+    address: '127.0.0.1'
+  }
+
+test at test/pairing.test.mjs:121:1
+✖ 轮询绑定 Origin、state 和客户端标识，其他允许来源也不能领取口令 (0.362458ms)
+  Error: listen EPERM: operation not permitted 127.0.0.1
+      at Server.setupListenHandle [as _listen2] (node:net:2368:21)
+      at listenInCluster (node:net:2499:12)
+      at node:net:2728:7
+      at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+    code: 'EPERM',
+    errno: -1,
+    syscall: 'listen',
+    address: '127.0.0.1'
+  }
+
+test at test/pairing.test.mjs:144:1
+✖ 取消为终态且不返回口令，新 state 可以重新连接 (0.334542ms)
+  Error: listen EPERM: operation not permitted 127.0.0.1
+      at Server.setupListenHandle [as _listen2] (node:net:2368:21)
+      at listenInCluster (node:net:2499:12)
+      at node:net:2728:7
+      at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+    code: 'EPERM',
+    errno: -1,
+    syscall: 'listen',
+    address: '127.0.0.1'
+  }
+
+test at test/pairing.test.mjs:159:1
+✖ 待批准和已批准未领取会话到期均不返回口令，重开旧页面不延长 TTL (0.323541ms)
+  Error: listen EPERM: operation not permitted 127.0.0.1
+      at Server.setupListenHandle [as _listen2] (node:net:2368:21)
+      at listenInCluster (node:net:2499:12)
+      at node:net:2728:7
+      at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+    code: 'EPERM',
+    errno: -1,
+    syscall: 'listen',
+    address: '127.0.0.1'
+  }
+
+test at test/pairing.test.mjs:178:1
+✖ 非法 origin 与非法 state 的 /pair 一律 403 PAIRING_DENIED (0.274041ms)
+  Error: listen EPERM: operation not permitted 127.0.0.1
+      at Server.setupListenHandle [as _listen2] (node:net:2368:21)
+      at listenInCluster (node:net:2499:12)
+      at node:net:2728:7
+      at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+    code: 'EPERM',
+    errno: -1,
+    syscall: 'listen',
+    address: '127.0.0.1'
+  }
+
+test at test/pairing.test.mjs:195:1
+✖ PNA 头仅对允许来源且声明私有网络的预检返回 (0.443042ms)
+  Error: listen EPERM: operation not permitted 127.0.0.1
+      at Server.setupListenHandle [as _listen2] (node:net:2368:21)
+      at listenInCluster (node:net:2499:12)
+      at node:net:2728:7
+      at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+    code: 'EPERM',
+    errno: -1,
+    syscall: 'listen',
+    address: '127.0.0.1'
+  }
+
+test at test/pairing.test.mjs:220:1
+✖ 健康检查仍不泄露凭据且包含分页能力 (0.640791ms)
+  Error: listen EPERM: operation not permitted 127.0.0.1
+      at Server.setupListenHandle [as _listen2] (node:net:2368:21)
+      at listenInCluster (node:net:2499:12)
+      at node:net:2728:7
+      at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+    code: 'EPERM',
+    errno: -1,
+    syscall: 'listen',
+    address: '127.0.0.1'
+  }
+
+test at test/server.test.mjs:7:1
+✖ HTTP接口认证、来源控制、真实平台标识、任务取消和并发限制 (19.305708ms)
+  Error: listen EPERM: operation not permitted 127.0.0.1
+      at Server.setupListenHandle [as _listen2] (node:net:2368:21)
+      at listenInCluster (node:net:2499:12)
+      at node:net:2728:7
+      at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+    code: 'EPERM',
+    errno: -1,
+    syscall: 'listen',
+    address: '127.0.0.1'
+  }

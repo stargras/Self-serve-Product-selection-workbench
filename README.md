@@ -1,0 +1,60 @@
+# 选品工作台 · GitHub 管理基线
+
+本仓库保存妙搭选品工作台和罗盘本机采集器，用于后续按轮修改、查看差异和恢复版本。
+
+当前基线：`baseline-v0.3-20261128`。来源为 `miaoda-customer-handoff-v03-20261126.zip`。
+这是交付包快照，不代表已核实 11 月 28 日线上应用或用户电脑的最新状态。原交付包没有 Git 历史，本仓库建立新的初始提交；历史云端提交仅记录在来源说明中。
+
+## 运行方式
+
+| 部分 | 使用方式 |
+| --- | --- |
+| 妙搭工作台 | 打开已发布应用；日常使用不需要在本机启动整个工程 |
+| 在线采集 | 需要本机采集器运行，并配置自己的罗盘授权会话 |
+| CSV 导入 | 不依赖在线采集器 |
+| GitHub | 管理代码与测试；不会自动发布妙搭，也不备份业务数据 |
+
+### 每日在线采集
+
+1. Mac 双击 `local-collector/collector/启动采集-Mac.command`；Windows 双击同目录的 `启动采集-Windows.cmd`。也可在仓库根目录运行 `npm run collector:start`。
+2. 保留启动终端，打开妙搭工作台的“准备数据 → 在线采集”。
+3. 连接 `http://127.0.0.1:8766`，在本机授权页确认工作台来源，返回检查店铺和类目。
+4. 设置店铺、类目、时间和页码后采集；保存需要保留的 JSON/CSV。
+
+首次安装使用 Node.js 22+；本仓库回归环境固定为 `.nvmrc` 中的 Node 24.22.3。首次启动生成 `local-collector/collector/.local/config.json`，在自己设备上配置凭据和精确的 `allowedOrigins`。不要将真实配置提交到 Git。登录失效时更新会话，不需要每日重装程序。
+
+采集器本身无第三方运行依赖。其授权与网络约束详见 [采集器说明](local-collector/collector/README.md)。任务只保留最近 20 项内存记录，重启即清空。
+
+### 开发与测试
+
+以下回归不需要安装应用依赖，也不调用真实罗盘或 AI：
+
+```bash
+npm run test:application
+npm run test:collector
+# 或执行两组测试，任何一组失败均返回非零状态
+npm test
+python3 scripts/check-secrets.py
+```
+
+应用的完整开发/构建仍需妙搭环境、平台权限和依赖；见 [部署操作手册](docs/客户部署与操作手册.md)。原 `application/scripts/dev.sh` 会调用平台同步命令，可能更新平台依赖；基线保留这一行为。不要将 `npm run dev` 当作日常采集入口，也不要认为源码根目录的 `npm start` 已是可用生产部署方案。
+
+## 目录
+
+| 路径 | 内容 |
+| --- | --- |
+| `application/` | 工作台前后端、平台脚本、锁文件、已有测试与必要下载附件 |
+| `local-collector/` | 本机采集器、兼容页面及启动入口；完整保留相对目录 |
+| `reference/` | v0.2 / v0.3 选品逻辑历史资料，含待核假设 |
+| `docs/archive/` | 原交付说明、清单和历史验收记录 |
+| `docs/baseline/` | 本次来源、文件哈希、验证结果和已知限制 |
+| `.github/workflows/checks.yml` | 推送后运行凭据模式检查及两组完整回归，不部署 |
+| `scripts/` | 仓库级测试与凭据检查入口 |
+
+## 基线状态
+
+本次只整理仓库，`application/` 与 `local-collector/` 文件内容保持原交付包一致；补齐启动脚本的可执行权限。工作台 96 项回归通过，采集器 38 项中 27 项通过，11 项在读取系统网络接口时被当前环境阻断，未完成 HTTP 断言。完整构建、实采、Windows 真机及 GitHub Actions 尚未在本轮验证。
+
+详见 [本轮验证](docs/baseline/VALIDATION.md)、[来源与变更](docs/baseline/BASELINE.md)、[后续交接](HANDOFF.md)。
+
+仓库按私有管理准备；未指定开源许可证。第三方签名代码来源保留在 [provenance.json](local-collector/collector/data/provenance.json)，不能把本次归档理解为获得再分发授权。

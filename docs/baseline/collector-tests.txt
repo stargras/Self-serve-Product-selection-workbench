@@ -1,0 +1,253 @@
+✔ actual HTML supports automatic connection and category search (9.80594ms)
+✔ missing account authorization keeps collection disabled after connection (3.241566ms)
+✔ 跨页去重、四窗合并同商品，页数上限显式标记 (52.862879ms)
+✔ 分页重复终止，不在不完整数据上冒充完整成功 (4.244949ms)
+✔ 主榜缺权限与协议变化均失败；风控立即停止，不重试 (7.086649ms)
+✔ 详情无权限独立冷却，basic无权限仍拉7天曲线；缓存按账号隔离 (12.376392ms)
+✔ 取消中断进行中的请求，保留partialResult但不标成功 (3.592119ms)
+✔ 未配置凭据时不向罗盘请求，网络超时与非JSON明确区分 (22.937679ms)
+✔ 页码常量锁定罗盘短视频榜单 1–20 范围 (1.389903ms)
+✔ 旧合同仅传 maxPages 时仍从第 1 页开始，保持向后兼容 (42.694277ms)
+✔ 新合同 startPage=3 endPage=20 只请求第 3–20 页，绝不请求第 1、2 页 (31.665961ms)
+✔ 每件商品记录首次出现的来源页，来源页可追溯 (5.90631ms)
+✔ 非法页码范围被拒绝：起始大于结束、越界、非整数 (0.908458ms)
+✔ 分页重复（无新增商品）提前停止并标记 duplicate_or_empty，不冒充完整成功 (2.753691ms)
+✔ 空页提前停止并标记 empty_page (3.599263ms)
+✔ 总榜在范围内自然穷尽时按 rank_exhausted 停止，第 1 页起才算全榜覆盖 (3.562216ms)
+✔ startPage>1 即使走到榜尾也不算全榜覆盖，明确省略前几页 (3.970093ms)
+✔ 取消中断保留 partialResult，complete 为 false (2.792098ms)
+✖ health 返回分页能力且不泄露任何凭据 (1.75256ms)
+✔ 配对校验纯函数：state 与 origin 白名单边界 (1.70727ms)
+✖ 合法 /pair 返回带 nonce CSP 的配对页，批准前不嵌入口令，且无需鉴权头 (1.571558ms)
+✖ 无 opener 配对：waiting → pending → 明确批准 → 一次领取，沿原口令可加载健康检查 (1.395983ms)
+✖ 批准要求本机页同源和正确 key，白名单远端页面也不能直接批准或取消 (0.394465ms)
+✖ 轮询绑定 Origin、state 和客户端标识，其他允许来源也不能领取口令 (0.366815ms)
+✖ 取消为终态且不返回口令，新 state 可以重新连接 (0.453165ms)
+✖ 待批准和已批准未领取会话到期均不返回口令，重开旧页面不延长 TTL (0.436701ms)
+✖ 非法 origin 与非法 state 的 /pair 一律 403 PAIRING_DENIED (0.52224ms)
+✖ PNA 头仅对允许来源且声明私有网络的预检返回 (0.404623ms)
+✖ 健康检查仍不泄露凭据且包含分页能力 (0.348619ms)
+✔ 中国时区窗口在跨年时仍截止到完整昨日 (3.817447ms)
+✔ 榜单 query 保持原字段顺序和 Python quote_plus 编码 (0.937786ms)
+✔ 金额分转元保留小数、零和缺值，不以中值覆盖区间 (0.953672ms)
+✔ 实采返回 value/unit 对象区间，按 value 读取而不丢销量与金额 (0.406785ms)
+✔ 详情字段路径、日曲线与小时曲线金额单位各自正确 (1.243492ms)
+✔ 类目节点按行业与叶子路径生成，不把全部0作为独立类目 (0.51989ms)
+✔ 真实签名函数在 Mac Node 中生成签名，未运行尾部样例 (5.733087ms)
+✔ 采集 CSV 通过现有 Engine 解析，估价不进入精确客单价，四窗JSON完整保留 (9.899062ms)
+✖ HTTP接口认证、来源控制、真实平台标识、任务取消和并发限制 (2.505746ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 27
+ℹ fail 11
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 243.968837
+
+✖ failing tests:
+
+test at test/pagination.test.mjs:219:1
+✖ health 返回分页能力且不泄露任何凭据 (1.75256ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pagination.test.mjs:220:35)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:35:1
+✖ 合法 /pair 返回带 nonce CSP 的配对页，批准前不嵌入口令，且无需鉴权头 (1.571558ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:36:39)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:71:1
+✖ 无 opener 配对：waiting → pending → 明确批准 → 一次领取，沿原口令可加载健康检查 (1.395983ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:72:39)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:100:1
+✖ 批准要求本机页同源和正确 key，白名单远端页面也不能直接批准或取消 (0.394465ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:101:39)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:121:1
+✖ 轮询绑定 Origin、state 和客户端标识，其他允许来源也不能领取口令 (0.366815ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:123:39)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:144:1
+✖ 取消为终态且不返回口令，新 state 可以重新连接 (0.453165ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:145:39)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:159:1
+✖ 待批准和已批准未领取会话到期均不返回口令，重开旧页面不延长 TTL (0.436701ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:161:39)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:178:1
+✖ 非法 origin 与非法 state 的 /pair 一律 403 PAIRING_DENIED (0.52224ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:179:32)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:195:1
+✖ PNA 头仅对允许来源且声明私有网络的预检返回 (0.404623ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:196:32)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:220:1
+✖ 健康检查仍不泄露凭据且包含分页能力 (0.348619ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:221:39)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/server.test.mjs:7:1
+✖ HTTP接口认证、来源控制、真实平台标识、任务取消和并发限制 (2.505746ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/server.test.mjs:10:35)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }

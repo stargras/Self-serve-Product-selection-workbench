@@ -1,0 +1,54 @@
+(node:49331) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+> fullstack-nestjs-template@2.3.0 lint
+> node ./scripts/lint.js
+
+(node:49345) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:49360) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:49372) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[2] (node:49384) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+[2] (Use `node --trace-warnings ...` to show where the warning was created)
+[1] (node:49382) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+[1] (Use `node --trace-warnings ...` to show where the warning was created)
+[0] (node:49380) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+[0] (Use `node --trace-warnings ...` to show where the warning was created)
+[2] 
+[2] > fullstack-nestjs-template@2.3.0 stylelint
+[2] > stylelint client/src/**/*.css --quiet
+[2] 
+[1] 
+[1] > fullstack-nestjs-template@2.3.0 type:check
+[1] > concurrently -n "server,client" -c "blue,green" "npm run type:check:server" "npm run type:check:client"
+[1] 
+[0] 
+[0] > fullstack-nestjs-template@2.3.0 eslint
+[0] > eslint . --quiet
+[0] 
+[2] (node:49420) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+[2] (Use `node --trace-warnings ...` to show where the warning was created)
+[1] (node:49427) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+[1] (Use `node --trace-warnings ...` to show where the warning was created)
+[0] (node:49429) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+[0] (Use `node --trace-warnings ...` to show where the warning was created)
+[1] [server] (node:49444) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+[1] [server] (Use `node --trace-warnings ...` to show where the warning was created)
+[1] [client] (node:49446) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+[1] [client] (Use `node --trace-warnings ...` to show where the warning was created)
+[1] [server] 
+[1] [server] > fullstack-nestjs-template@2.3.0 type:check:server
+[1] [server] > tsc --noEmit --project tsconfig.node.json
+[1] [server] 
+[1] [client] 
+[1] [client] > fullstack-nestjs-template@2.3.0 type:check:client
+[1] [client] > tsc --noEmit --project tsconfig.app.json
+[1] [client] 
+[2] npm run stylelint exited with code 0
+[1] [server] npm run type:check:server exited with code 0
+[1] [client] npm run type:check:client exited with code 0
+[1] npm run type:check exited with code 0
+[0] npm run eslint exited with code 0
+EXIT=0

@@ -1,0 +1,7 @@
+{
+  "source": "用户提供的选品工作台 Setup v1.0.0 安装包静态载荷",
+  "importedAt": "2026-11-25T12:34:14.534Z",
+  "signingSourceSha256": "0d222c730aee1a22443210c58619bcb90e7765228794a6481377ad4a6f88e974",
+  "categoriesSha256": "24b4f2674335df22987be3f29126818703f57f7b8763095b20781d0f4cb1fdf3",
+  "signerModification": "移除尾部样例 URL、令牌、UA 和 console.log 调用；函数保持原样"
+}

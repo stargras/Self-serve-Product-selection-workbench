@@ -1,0 +1,7 @@
+(node:50192) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+> fullstack-nestjs-template@2.3.0 type:check:client
+> tsc --noEmit --project tsconfig.app.json
+
+EXIT=0

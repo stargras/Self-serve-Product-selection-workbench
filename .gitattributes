@@ -1,0 +1,3 @@
+# Preserve imported source bytes; avoid silently rewriting historical evidence.
+* -text
+# Checkout must retain executable bits recorded by Git for macOS/shell launchers.

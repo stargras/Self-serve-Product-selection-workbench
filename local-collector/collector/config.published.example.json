@@ -1,0 +1,19 @@
+{
+  "host": "127.0.0.1",
+  "port": 8766,
+  "accessToken": "",
+  "allowedOrigins": [
+    "https://bytedance.feishuapp.com"
+  ],
+  "accounts": [
+    {
+      "id": "my-shop",
+      "name": "我的授权店铺",
+      "cookie": "",
+      "ua": "",
+      "msToken": "",
+      "verifyFp": "",
+      "_lid": ""
+    }
+  ]
+}

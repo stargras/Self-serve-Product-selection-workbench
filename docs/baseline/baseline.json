@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-28",
+  "source": "miaoda-customer-handoff-v03-20261126.zip",
+  "sourceArchiveSha256": "c0502e7f2d08296e2ab4c24d8ac41f9861090a6277568aec50f646442bf4146a",
+  "sourceCloudCommitRecordedByHandoff": "1665743b89b7a974bcc0870b904e4b6b27b581f5",
+  "comparedFiles": 320,
+  "contentChanges": [],
+  "runtime": "v24.22.3",
+  "applicationTests": {
+    "tests": 96,
+    "pass": 96,
+    "fail": 0
+  },
+  "collectorTests": {
+    "tests": 38,
+    "pass": 27,
+    "fail": 11,
+    "blockedBy": "uv_interface_addresses returned Unknown system error 1 before HTTP assertions"
+  },
+  "remoteConfigured": false,
+  "githubActionsExecuted": false,
+  "productionBuildExecuted": false,
+  "liveCollectionExecuted": false
+}

@@ -1,0 +1,383 @@
+(node:49158) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# (node:49164) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:49164) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/gem/workspace/code/tests/selection-rules/cross-source-merge.test.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /home/gem/workspace/code/package.json.
+# Subtest: 同 ID 跨来源互补：保留两个 ID，缺字段补齐，冲突保留原值并报告
+ok 1 - 同 ID 跨来源互补：保留两个 ID，缺字段补齐，冲突保留原值并报告
+  ---
+  duration_ms: 3.517221
+  type: 'test'
+  ...
+# Subtest: 合并纯函数：无 ID 无链接的行独立保留，不互相补字段
+ok 2 - 合并纯函数：无 ID 无链接的行独立保留，不互相补字段
+  ---
+  duration_ms: 0.213328
+  type: 'test'
+  ...
+# Subtest: 无 ID 同名异规格：不合并，独立保留且 sourceRow 唯一
+ok 3 - 无 ID 同名异规格：不合并，独立保留且 sourceRow 唯一
+  ---
+  duration_ms: 0.580344
+  type: 'test'
+  ...
+# Subtest: 序列列名兼容 en/em dash 与普通连字符，parseCSV 能解析 3–7 日序列
+ok 4 - 序列列名兼容 en/em dash 与普通连字符，parseCSV 能解析 3–7 日序列
+  ---
+  duration_ms: 1.054071
+  type: 'test'
+  ...
+# (node:49165) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:49165) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/gem/workspace/code/tests/selection-rules/evaluate-hit.test.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /home/gem/workspace/code/package.json.
+# Subtest: 跟款基线测款，今/昨 0.8 通过、低于 0.8 回落淘汰
+ok 5 - 跟款基线测款，今/昨 0.8 通过、低于 0.8 回落淘汰
+  ---
+  duration_ms: 3.161272
+  type: 'test'
+  ...
+# Subtest: 跟款达人 10/11/30/31 分档
+ok 6 - 跟款达人 10/11/30/31 分档
+  ---
+  duration_ms: 0.42921
+  type: 'test'
+  ...
+# Subtest: 昨日低于跟款分界：淘汰且首因为进入条件，独立建议切回潜力股（不进观察候选）
+ok 7 - 昨日低于跟款分界：淘汰且首因为进入条件，独立建议切回潜力股（不进观察候选）
+  ---
+  duration_ms: 0.18099
+  type: 'test'
+  ...
+# Subtest: 跟款模式下昨日未达门槛的家电商品，首因仍是模式进入条件而非家电好评
+ok 8 - 跟款模式下昨日未达门槛的家电商品，首因仍是模式进入条件而非家电好评
+  ---
+  duration_ms: 0.330893
+  type: 'test'
+  ...
+# Subtest: 跟款缺 3–7 日序列时需求分为 null，不宣称持续增长
+ok 9 - 跟款缺 3–7 日序列时需求分为 null，不宣称持续增长
+  ---
+  duration_ms: 0.48314
+  type: 'test'
+  ...
+# Subtest: 跟款沿用共享门槛：佣金不足淘汰、家电好评不足淘汰
+ok 10 - 跟款沿用共享门槛：佣金不足淘汰、家电好评不足淘汰
+  ---
+  duration_ms: 0.303042
+  type: 'test'
+  ...
+# Subtest: 缺拿货价时跟款利润分为 null，不编造
+ok 11 - 缺拿货价时跟款利润分为 null，不编造
+  ---
+  duration_ms: 0.164455
+  type: 'test'
+  ...
+# (node:49171) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:49171) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/gem/workspace/code/tests/selection-rules/evaluate-potential.test.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /home/gem/workspace/code/package.json.
+# Subtest: 普通好评率 85 进观察、90 通过
+ok 12 - 普通好评率 85 进观察、90 通过
+  ---
+  duration_ms: 2.607896
+  type: 'test'
+  ...
+# Subtest: 家电好评率不放宽，89% 淘汰
+ok 13 - 家电好评率不放宽，89% 淘汰
+  ---
+  duration_ms: 0.239998
+  type: 'test'
+  ...
+# Subtest: 佣金 29.9 淘汰、30 通过、50 标高佣金且不覆盖通过
+ok 14 - 佣金 29.9 淘汰、30 通过、50 标高佣金且不覆盖通过
+  ---
+  duration_ms: 0.513475
+  type: 'test'
+  ...
+# Subtest: 昨日0今日3 噪声淘汰；昨日0今日50 从零起量通过且无 Infinity
+ok 15 - 昨日0今日3 噪声淘汰；昨日0今日50 从零起量通过且无 Infinity
+  ---
+  duration_ms: 0.455969
+  type: 'test'
+  ...
+# Subtest: 昨日销量 1000 不达潜力股进入门槛：淘汰且首因为进入条件，另给切换建议而非观察
+ok 16 - 昨日销量 1000 不达潜力股进入门槛：淘汰且首因为进入条件，另给切换建议而非观察
+  ---
+  duration_ms: 0.243243
+  type: 'test'
+  ...
+# Subtest: 缺佣金、缺今昨销量判数据不可用；周窗口不冒充今昨
+ok 17 - 缺佣金、缺今昨销量判数据不可用；周窗口不冒充今昨
+  ---
+  duration_ms: 0.378764
+  type: 'test'
+  ...
+# Subtest: 缺好评率、缺达人数进观察而非伪造通过
+ok 18 - 缺好评率、缺达人数进观察而非伪造通过
+  ---
+  duration_ms: 0.274749
+  type: 'test'
+  ...
+# Subtest: 突增不足 2 倍淘汰、扎堆达人超 10 淘汰
+ok 19 - 突增不足 2 倍淘汰、扎堆达人超 10 淘汰
+  ---
+  duration_ms: 0.265025
+  type: 'test'
+  ...
+# Subtest: 排除词命中即淘汰，仿品/客群空词表标缺口不淘汰
+ok 20 - 排除词命中即淘汰，仿品/客群空词表标缺口不淘汰
+  ---
+  duration_ms: 0.370191
+  type: 'test'
+  ...
+# (node:49185) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:49185) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/gem/workspace/code/tests/selection-rules/five-dim-conclusion.test.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /home/gem/workspace/code/package.json.
+# Subtest: 潜力股：利润 50 不通过（低于关键维 70 且低于通过线 60）
+ok 21 - 潜力股：利润 50 不通过（低于关键维 70 且低于通过线 60）
+  ---
+  duration_ms: 2.236132
+  type: 'test'
+  ...
+# Subtest: 潜力股：利润 69 不通过（未达关键维 70）
+ok 22 - 潜力股：利润 69 不通过（未达关键维 70）
+  ---
+  duration_ms: 0.184876
+  type: 'test'
+  ...
+# Subtest: 潜力股：全维 60 但需求 69 不通过（需求未达关键维 70）
+ok 23 - 潜力股：全维 60 但需求 69 不通过（需求未达关键维 70）
+  ---
+  duration_ms: 0.124576
+  type: 'test'
+  ...
+# Subtest: 潜力股：恰好达线（全维 60，需求/利润 70）才建议测款
+ok 24 - 潜力股：恰好达线（全维 60，需求/利润 70）才建议测款
+  ---
+  duration_ms: 0.116373
+  type: 'test'
+  ...
+# Subtest: 潜力股：任一维 39 直接淘汰
+ok 25 - 潜力股：任一维 39 直接淘汰
+  ---
+  duration_ms: 0.188421
+  type: 'test'
+  ...
+# Subtest: 潜力股：缺证据（有效分 null）只能待核，不能通过
+ok 26 - 潜力股：缺证据（有效分 null）只能待核，不能通过
+  ---
+  duration_ms: 0.551241
+  type: 'test'
+  ...
+# Subtest: 跟款：差异化 69 不通过（未达关键维 70，但 ≥60 给观察而非淘汰）
+ok 27 - 跟款：差异化 69 不通过（未达关键维 70，但 ≥60 给观察而非淘汰）
+  ---
+  duration_ms: 3.262943
+  type: 'test'
+  ...
+# Subtest: 跟款：差异化 59（< 通过线 60）直接不建议跟款
+ok 28 - 跟款：差异化 59（< 通过线 60）直接不建议跟款
+  ---
+  duration_ms: 0.112587
+  type: 'test'
+  ...
+# Subtest: 跟款：缺 3–7 日序列导致需求 null，整体待核不通过
+ok 29 - 跟款：缺 3–7 日序列导致需求 null，整体待核不通过
+  ---
+  duration_ms: 0.372004
+  type: 'test'
+  ...
+# Subtest: 跟款：全维达标且无待核才建议跟款
+ok 30 - 跟款：全维达标且无待核才建议跟款
+  ---
+  duration_ms: 0.336351
+  type: 'test'
+  ...
+# Subtest: 跟款（原文第6节）：差异化/利润≥70，其余三维仅≥40 即可建议跟款，不要求全维≥60
+ok 31 - 跟款（原文第6节）：差异化/利润≥70，其余三维仅≥40 即可建议跟款，不要求全维≥60
+  ---
+  duration_ms: 0.170714
+  type: 'test'
+  ...
+# Subtest: 跟款：利润 69 未达关键维 70，给观察而非通过
+ok 32 - 跟款：利润 69 未达关键维 70，给观察而非通过
+  ---
+  duration_ms: 0.177624
+  type: 'test'
+  ...
+# Subtest: 跟款：任一维 39（低于淘汰线40）直接不建议
+ok 33 - 跟款：任一维 39（低于淘汰线40）直接不建议
+  ---
+  duration_ms: 0.101231
+  type: 'test'
+  ...
+# (node:49192) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:49192) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/gem/workspace/code/tests/selection-rules/metrics-dedup.test.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /home/gem/workspace/code/package.json.
+# Subtest: parsePercent 辨识百分数、小数比例与缺值，缺值不当 0
+ok 34 - parsePercent 辨识百分数、小数比例与缺值，缺值不当 0
+  ---
+  duration_ms: 0.878759
+  type: 'test'
+  ...
+# Subtest: buildMetricRange 区间中值试算并保留上下界
+ok 35 - buildMetricRange 区间中值试算并保留上下界
+  ---
+  duration_ms: 0.172627
+  type: 'test'
+  ...
+# Subtest: resolveSalesCaliber 显式 24h 优先且可比，日历今昨标未校齐，周窗口不冒充今昨
+ok 36 - resolveSalesCaliber 显式 24h 优先且可比，日历今昨标未校齐，周窗口不冒充今昨
+  ---
+  duration_ms: 0.244514
+  type: 'test'
+  ...
+# Subtest: salesRatio 昨日为 0 不输出 Infinity，标记从零起量
+ok 37 - salesRatio 昨日为 0 不输出 Infinity，标记从零起量
+  ---
+  duration_ms: 0.170334
+  type: 'test'
+  ...
+# Subtest: detectAppliance 家电类目命中，但洗衣机专用洗衣袋不误判
+ok 38 - detectAppliance 家电类目命中，但洗衣机专用洗衣袋不误判
+  ---
+  duration_ms: 0.298104
+  type: 'test'
+  ...
+# Subtest: dedupeProducts 产品 ID 优先、链接次之，品名相似不合并，报告重复数
+ok 39 - dedupeProducts 产品 ID 优先、链接次之，品名相似不合并，报告重复数
+  ---
+  duration_ms: 0.717299
+  type: 'test'
+  ...
+# (node:49193) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:49193) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/gem/workspace/code/tests/selection-rules/profit.test.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /home/gem/workspace/code/package.json.
+# Subtest: 佣金收入原式：售价×佣金率−样品−运费−售后，毛佣金不等于净利润
+ok 40 - 佣金收入原式：售价×佣金率−样品−运费−售后，毛佣金不等于净利润
+  ---
+  duration_ms: 0.705642
+  type: 'test'
+  ...
+# Subtest: 任一成本缺失：净收入待核为 null，毛佣金仍可算，缺项不按 0
+ok 41 - 任一成本缺失：净收入待核为 null，毛佣金仍可算，缺项不按 0
+  ---
+  duration_ms: 0.164745
+  type: 'test'
+  ...
+# Subtest: 售价或佣金率缺失：毛佣金与净收入都待核
+ok 42 - 售价或佣金率缺失：毛佣金与净收入都待核
+  ---
+  duration_ms: 0.110094
+  type: 'test'
+  ...
+# Subtest: 拿货毛利：售价−拿货价；拿货价未知待核，禁止按 0
+ok 43 - 拿货毛利：售价−拿货价；拿货价未知待核，禁止按 0
+  ---
+  duration_ms: 0.32199
+  type: 'test'
+  ...
+# Subtest: 综合复核：成本不齐时不可声称确定价格/利润优势
+ok 44 - 综合复核：成本不齐时不可声称确定价格/利润优势
+  ---
+  duration_ms: 0.266066
+  type: 'test'
+  ...
+# (node:49206) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:49206) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/gem/workspace/code/tests/selection-rules/scoring-config.test.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /home/gem/workspace/code/package.json.
+# Subtest: 初评分需求分按公式且封顶，从零起量为 100，缺倍数为 null
+ok 45 - 初评分需求分按公式且封顶，从零起量为 100，缺倍数为 null
+  ---
+  duration_ms: 0.669277
+  type: 'test'
+  ...
+# Subtest: 初评分利润分照附件公式，缺佣金为 null
+ok 46 - 初评分利润分照附件公式，缺佣金为 null
+  ---
+  duration_ms: 0.356742
+  type: 'test'
+  ...
+# Subtest: 五维缺证据维度为 null 且建议待核，不建议直接测款
+ok 47 - 五维缺证据维度为 null 且建议待核，不建议直接测款
+  ---
+  duration_ms: 0.826752
+  type: 'test'
+  ...
+# Subtest: 默认配置通过校验，破坏阈值后报错；指纹随模式变化
+ok 48 - 默认配置通过校验，破坏阈值后报错；指纹随模式变化
+  ---
+  duration_ms: 0.950346
+  type: 'test'
+  ...
+# Subtest: 配置短哈希能区分阈值修改与词表新增，默认配置稳定
+ok 49 - 配置短哈希能区分阈值修改与词表新增，默认配置稳定
+  ---
+  duration_ms: 1.949135
+  type: 'test'
+  ...
+# (node:49212) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:49212) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/gem/workspace/code/tests/selection-rules/supplement-pages.test.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /home/gem/workspace/code/package.json.
+# Subtest: 罗盘页码范围 1–20 校验：合法、越界、起始大于结束
+ok 50 - 罗盘页码范围 1–20 校验：合法、越界、起始大于结束
+  ---
+  duration_ms: 0.629137
+  type: 'test'
+  ...
+# Subtest: 运行时能力协商：旧服务无 capabilities 拦截起始页>1，新服务按能力放行
+ok 51 - 运行时能力协商：旧服务无 capabilities 拦截起始页>1，新服务按能力放行
+  ---
+  duration_ms: 0.144195
+  type: 'test'
+  ...
+# Subtest: 同产品 ID 补数不丢、冲突可见、缺值不覆盖、匹配不到计数
+ok 52 - 同产品 ID 补数不丢、冲突可见、缺值不覆盖、匹配不到计数
+  ---
+  duration_ms: 0.337192
+  type: 'test'
+  ...
+# Subtest: 同名不同规格、无共同 ID/链接不会被补数合并
+ok 53 - 同名不同规格、无共同 ID/链接不会被补数合并
+  ---
+  duration_ms: 0.136434
+  type: 'test'
+  ...
+# Subtest: 三平台比价缺规格/日期/价格只标待核，不自动算价格优势
+ok 54 - 三平台比价缺规格/日期/价格只标待核，不自动算价格优势
+  ---
+  duration_ms: 0.210974
+  type: 'test'
+  ...
+# Subtest: 字段覆盖率统计必需字段缺口
+ok 55 - 字段覆盖率统计必需字段缺口
+  ---
+  duration_ms: 0.194219
+  type: 'test'
+  ...
+1..55
+# tests 55
+# suites 0
+# pass 55
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 435.708264
+EXIT=0

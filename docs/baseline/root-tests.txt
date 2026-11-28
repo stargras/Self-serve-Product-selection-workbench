@@ -1,0 +1,412 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> selection-platform-baseline@0.3.0-baseline.20261128 test
+> node scripts/test.mjs
+
+Running application: 15 test files
+✔ 首次决定保存完整商品信息并可从持久记录恢复 (10.688764ms)
+✔ 历史修改保存旧决定与原因 (1.564519ms)
+✔ 历史记录已不存在时拒绝错误重建 (1.280258ms)
+✔ 存储失败保持原决定与输入可重试 (1.374523ms)
+✔ 价格口径/筛选条件改变后，同商品同模式的旧AI任务也被拒绝 (2.00812ms)
+✔ 当前相同条件的任务仍可导回 (0.348435ms)
+✔ 历史其他商品决定不计入当前已选进度 (1.52545ms)
+✔ 当前已选商品的已保存决定计入进度 (1.196392ms)
+✔ 筛选失效后不显示本次已完成决定 (1.504733ms)
+✔ v0.3客户/证据/报价修订后拒绝旧AI任务 (0.364856ms)
+✔ 精确客单价不使用估算值；主动切换后可初筛，原值保持缺失 (32.443207ms)
+✔ 仅估算列也能筛选；精确0有效；无估算时不回退到精确值 (2.269192ms)
+✔ 缺日期与视频字段有明确解释；快照日期不等于上架或选品日期 (1.583933ms)
+✔ 近1天视频数据不能进入7天筛选 (1.032089ms)
+✔ 销量序列拒绝空项、无效、负数和错误天数，保留真实0 (0.578116ms)
+✔ 详情已采集的日期与连续日销量接入规则；差评率不冒充好评率 (9.72974ms)
+✔ 断日或失败详情不生成销量序列；不覆盖已有字段 (2.987854ms)
+✔ 采集结果的主图与来源页按ID进入CSV，不按同名商品串联 (1.815788ms)
+(node:35) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/collector/field-flow.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:36) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/collector/pair-poll.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 无 opener：轮询 waiting→approved 后携带内存 token 走 health/categories 成功连接 (26.677304ms)
+✔ postMessage 先达时单次完成，重复消息不重复连接，轮询随后停止 (4.475344ms)
+✔ 点取消连接立即终止轮询，推进到超时也不再请求 (2.110355ms)
+✔ 404 与 403 给出明确的升级/白名单提示，不静默挂住 (2.129263ms)
+✔ cancelled/expired/consumed 终态各自明确结束并恢复按钮 (2.610206ms)
+✔ 重新配对生成新 nonce，旧 nonce 的迟到 approved 被拒绝，仅新会话能完成 (3.342849ms)
+✔ destroy 后清理轮询定时器与 message 监听，不再发起请求 (1.260685ms)
+✔ 真实主流程停用v0.2自动淘汰，仅人工核实正式禁入可排除 (2.920588ms)
+✔ 客户A报价保存后，客户B从空报价开始，回到A准确恢复；同商品跨客户独立 (14.842039ms)
+✔ 更改客户未保存时不能进入旧报价；持久化失败保留输入不谎报保存成功 (1.721129ms)
+(node:43) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/collector/v03-customers.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ v0.3文档单套餐精确复算13.97/2.86/2.63 (2.864029ms)
+✔ 报价请求无成本也可反推上限，不能冒充报价 (0.281937ms)
+✔ 费率空白与显式零不同，零拿货成本允许但不能默认填 (0.28955ms)
+✔ 无证据、假日期、费率和占比越界均拒绝 (1.900132ms)
+✔ 成本过高无正盈亏ROI不可上线 (0.415335ms)
+✔ 多套餐用加权成交额除以加权广告成本，非平均ROI (0.243869ms)
+✔ 固定利润与利润率二选一，实际广告成本含运营费 (2.934753ms)
+✔ 区间重叠不取中值，未结束时段不比较 (0.372933ms)
+✔ 佣金低、玻璃、好评低与无销量都仅出线索 (0.472423ms)
+✔ 已确认禁入必须有正式依据 (0.225179ms)
+✔ 待报价不需要报价，但必须有客户和新品卖点记录 (0.128423ms)
+✔ 上线必须客户报价与全部六项自检且不接受旧档位 (0.234151ms)
+✔ 已报价状态不能凭空进入，草稿状态可保留缺项 (0.234149ms)
+(node:54) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/collector/v03.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 同 ID 跨来源互补：保留两个 ID，缺字段补齐，冲突保留原值并报告 (15.011844ms)
+✔ 合并纯函数：无 ID 无链接的行独立保留，不互相补字段 (0.325275ms)
+✔ 无 ID 同名异规格：不合并，独立保留且 sourceRow 唯一 (0.744002ms)
+✔ 序列列名兼容 en/em dash 与普通连字符，parseCSV 能解析 3–7 日序列 (4.240223ms)
+(node:55) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/cross-source-merge.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 跟款基线测款，今/昨 0.8 通过、低于 0.8 回落淘汰 (2.884417ms)
+✔ 跟款达人 10/11/30/31 分档 (0.496329ms)
+✔ 昨日低于跟款分界：淘汰且首因为进入条件，独立建议切回潜力股（不进观察候选） (0.29946ms)
+✔ 跟款模式下昨日未达门槛的家电商品，首因仍是模式进入条件而非家电好评 (0.343926ms)
+✔ 跟款缺 3–7 日序列时需求分为 null，不宣称持续增长 (0.514842ms)
+✔ 跟款沿用共享门槛：佣金不足淘汰、家电好评不足淘汰 (0.552876ms)
+✔ 缺拿货价时跟款利润分为 null，不编造 (1.516121ms)
+(node:105) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/evaluate-hit.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 普通好评率 85 进观察、90 通过 (5.321596ms)
+✔ 家电好评率不放宽，89% 淘汰 (0.670225ms)
+✔ 佣金 29.9 淘汰、30 通过、50 标高佣金且不覆盖通过 (1.093937ms)
+✔ 昨日0今日3 噪声淘汰；昨日0今日50 从零起量通过且无 Infinity (0.715959ms)
+✔ 昨日销量 1000 不达潜力股进入门槛：淘汰且首因为进入条件，另给切换建议而非观察 (0.359894ms)
+✔ 缺佣金、缺今昨销量判数据不可用；周窗口不冒充今昨 (0.851837ms)
+✔ 缺好评率、缺达人数进观察而非伪造通过 (0.52559ms)
+✔ 突增不足 2 倍淘汰、扎堆达人超 10 淘汰 (0.530995ms)
+✔ 排除词命中即淘汰，仿品/客群空词表标缺口不淘汰 (0.572154ms)
+(node:106) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/evaluate-potential.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 潜力股：利润 50 不通过（低于关键维 70 且低于通过线 60） (2.813846ms)
+✔ 潜力股：利润 69 不通过（未达关键维 70） (0.285605ms)
+✔ 潜力股：全维 60 但需求 69 不通过（需求未达关键维 70） (0.19452ms)
+✔ 潜力股：恰好达线（全维 60，需求/利润 70）才建议测款 (0.257436ms)
+✔ 潜力股：任一维 39 直接淘汰 (0.195601ms)
+✔ 潜力股：缺证据（有效分 null）只能待核，不能通过 (2.146168ms)
+✔ 跟款：差异化 69 不通过（未达关键维 70，但 ≥60 给观察而非淘汰） (0.16214ms)
+✔ 跟款：差异化 59（< 通过线 60）直接不建议跟款 (0.162181ms)
+✔ 跟款：缺 3–7 日序列导致需求 null，整体待核不通过 (0.44321ms)
+✔ 跟款：全维达标且无待核才建议跟款 (0.203992ms)
+✔ 跟款（原文第6节）：差异化/利润≥70，其余三维仅≥40 即可建议跟款，不要求全维≥60 (0.134273ms)
+✔ 跟款：利润 69 未达关键维 70，给观察而非通过 (0.108642ms)
+✔ 跟款：任一维 39（低于淘汰线40）直接不建议 (0.175664ms)
+(node:113) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/five-dim-conclusion.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ parsePercent 辨识百分数、小数比例与缺值，缺值不当 0 (4.823551ms)
+✔ buildMetricRange 区间中值试算并保留上下界 (0.290772ms)
+✔ resolveSalesCaliber 显式 24h 优先且可比，日历今昨标未校齐，周窗口不冒充今昨 (0.680837ms)
+✔ salesRatio 昨日为 0 不输出 Infinity，标记从零起量 (0.228955ms)
+✔ detectAppliance 家电类目命中，但洗衣机专用洗衣袋不误判 (0.764271ms)
+✔ dedupeProducts 产品 ID 优先、链接次之，品名相似不合并，报告重复数 (2.069187ms)
+(node:131) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/metrics-dedup.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 佣金收入原式：售价×佣金率−样品−运费−售后，毛佣金不等于净利润 (1.242518ms)
+✔ 任一成本缺失：净收入待核为 null，毛佣金仍可算，缺项不按 0 (0.411532ms)
+✔ 售价或佣金率缺失：毛佣金与净收入都待核 (0.268582ms)
+✔ 拿货毛利：售价−拿货价；拿货价未知待核，禁止按 0 (0.387246ms)
+✔ 综合复核：成本不齐时不可声称确定价格/利润优势 (0.240698ms)
+(node:138) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/profit.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 初评分需求分按公式且封顶，从零起量为 100，缺倍数为 null (0.855633ms)
+✔ 初评分利润分照附件公式，缺佣金为 null (0.549991ms)
+✔ 五维缺证据维度为 null 且建议待核，不建议直接测款 (1.397547ms)
+✔ 默认配置通过校验，破坏阈值后报错；指纹随模式变化 (1.424048ms)
+✔ 配置短哈希能区分阈值修改与词表新增，默认配置稳定 (1.317038ms)
+(node:145) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/scoring-config.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 罗盘页码范围 1–20 校验：合法、越界、起始大于结束 (0.805995ms)
+✔ 运行时能力协商：旧服务无 capabilities 拦截起始页>1，新服务按能力放行 (0.222386ms)
+✔ 同产品 ID 补数不丢、冲突可见、缺值不覆盖、匹配不到计数 (0.420118ms)
+✔ 同名不同规格、无共同 ID/链接不会被补数合并 (0.12978ms)
+✔ 三平台比价缺规格/日期/价格只标待核，不自动算价格优势 (0.271768ms)
+✔ 字段覆盖率统计必需字段缺口 (1.045226ms)
+(node:153) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/supplement-pages.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ℹ tests 96
+ℹ suites 0
+ℹ pass 96
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1157.000594
+Running collector: 6 test files
+✔ actual HTML supports automatic connection and category search (43.963111ms)
+✔ missing account authorization keeps collection disabled after connection (9.360019ms)
+✔ 跨页去重、四窗合并同商品，页数上限显式标记 (59.758485ms)
+✔ 分页重复终止，不在不完整数据上冒充完整成功 (3.638914ms)
+✔ 主榜缺权限与协议变化均失败；风控立即停止，不重试 (7.403648ms)
+✔ 详情无权限独立冷却，basic无权限仍拉7天曲线；缓存按账号隔离 (13.329968ms)
+✔ 取消中断进行中的请求，保留partialResult但不标成功 (1.88502ms)
+✔ 未配置凭据时不向罗盘请求，网络超时与非JSON明确区分 (23.943297ms)
+✔ 页码常量锁定罗盘短视频榜单 1–20 范围 (1.484375ms)
+✔ 旧合同仅传 maxPages 时仍从第 1 页开始，保持向后兼容 (46.467566ms)
+✔ 新合同 startPage=3 endPage=20 只请求第 3–20 页，绝不请求第 1、2 页 (32.752032ms)
+✔ 每件商品记录首次出现的来源页，来源页可追溯 (4.822855ms)
+✔ 非法页码范围被拒绝：起始大于结束、越界、非整数 (0.730642ms)
+✔ 分页重复（无新增商品）提前停止并标记 duplicate_or_empty，不冒充完整成功 (2.973153ms)
+✔ 空页提前停止并标记 empty_page (2.934292ms)
+✔ 总榜在范围内自然穷尽时按 rank_exhausted 停止，第 1 页起才算全榜覆盖 (3.224859ms)
+✔ startPage>1 即使走到榜尾也不算全榜覆盖，明确省略前几页 (4.752585ms)
+✔ 取消中断保留 partialResult，complete 为 false (2.037695ms)
+✖ health 返回分页能力且不泄露任何凭据 (1.714663ms)
+✔ 配对校验纯函数：state 与 origin 白名单边界 (1.526796ms)
+✖ 合法 /pair 返回带 nonce CSP 的配对页，批准前不嵌入口令，且无需鉴权头 (4.721183ms)
+✖ 无 opener 配对：waiting → pending → 明确批准 → 一次领取，沿原口令可加载健康检查 (1.950909ms)
+✖ 批准要求本机页同源和正确 key，白名单远端页面也不能直接批准或取消 (0.552683ms)
+✖ 轮询绑定 Origin、state 和客户端标识，其他允许来源也不能领取口令 (0.477711ms)
+✖ 取消为终态且不返回口令，新 state 可以重新连接 (0.441427ms)
+✖ 待批准和已批准未领取会话到期均不返回口令，重开旧页面不延长 TTL (0.364184ms)
+✖ 非法 origin 与非法 state 的 /pair 一律 403 PAIRING_DENIED (0.387333ms)
+✖ PNA 头仅对允许来源且声明私有网络的预检返回 (0.642013ms)
+✖ 健康检查仍不泄露凭据且包含分页能力 (1.454405ms)
+✔ 中国时区窗口在跨年时仍截止到完整昨日 (4.603604ms)
+✔ 榜单 query 保持原字段顺序和 Python quote_plus 编码 (1.019837ms)
+✔ 金额分转元保留小数、零和缺值，不以中值覆盖区间 (1.032779ms)
+✔ 实采返回 value/unit 对象区间，按 value 读取而不丢销量与金额 (0.337236ms)
+✔ 详情字段路径、日曲线与小时曲线金额单位各自正确 (1.192048ms)
+✔ 类目节点按行业与叶子路径生成，不把全部0作为独立类目 (0.363298ms)
+✔ 真实签名函数在 Mac Node 中生成签名，未运行尾部样例 (8.81685ms)
+✔ 采集 CSV 通过现有 Engine 解析，估价不进入精确客单价，四窗JSON完整保留 (17.992485ms)
+✖ HTTP接口认证、来源控制、真实平台标识、任务取消和并发限制 (2.761292ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 27
+ℹ fail 11
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 288.557682
+
+✖ failing tests:
+
+test at test/pagination.test.mjs:219:1
+✖ health 返回分页能力且不泄露任何凭据 (1.714663ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pagination.test.mjs:220:35)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:35:1
+✖ 合法 /pair 返回带 nonce CSP 的配对页，批准前不嵌入口令，且无需鉴权头 (4.721183ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:36:39)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:71:1
+✖ 无 opener 配对：waiting → pending → 明确批准 → 一次领取，沿原口令可加载健康检查 (1.950909ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:72:39)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:100:1
+✖ 批准要求本机页同源和正确 key，白名单远端页面也不能直接批准或取消 (0.552683ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:101:39)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:121:1
+✖ 轮询绑定 Origin、state 和客户端标识，其他允许来源也不能领取口令 (0.477711ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:123:39)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:144:1
+✖ 取消为终态且不返回口令，新 state 可以重新连接 (0.441427ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:145:39)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:159:1
+✖ 待批准和已批准未领取会话到期均不返回口令，重开旧页面不延长 TTL (0.364184ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:161:39)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:178:1
+✖ 非法 origin 与非法 state 的 /pair 一律 403 PAIRING_DENIED (0.387333ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:179:32)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:195:1
+✖ PNA 头仅对允许来源且声明私有网络的预检返回 (0.642013ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:196:32)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/pairing.test.mjs:220:1
+✖ 健康检查仍不泄露凭据且包含分页能力 (1.454405ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at startServer (file://<REPO>/local-collector/collector/test/pairing.test.mjs:11:35)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/pairing.test.mjs:221:39)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }
+
+test at test/server.test.mjs:7:1
+✖ HTTP接口认证、来源控制、真实平台标识、任务取消和并发限制 (2.761292ms)
+  SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_interface_addresses returned Unknown system error 1 (Unknown system error 1)
+      at networkInterfaces (node:os:218:16)
+      at createCollectorServer (file://<REPO>/local-collector/collector/server.mjs:74:42)
+      at TestContext.<anonymous> (file://<REPO>/local-collector/collector/test/server.test.mjs:10:35)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    code: 'ERR_SYSTEM_ERROR',
+    info: { errno: 1, code: 'Unknown system error 1', message: 'Unknown system error 1', syscall: 'uv_interface_addresses' },
+    errno: 1,
+    syscall: 'uv_interface_addresses'
+  }

@@ -1,0 +1,23 @@
+{
+  "status": "pass",
+  "date": "2026-11-26",
+  "scannedObjects": 386,
+  "nestedArchivesIncludingInline": 3,
+  "excluded": [
+    "real .local configuration and backups",
+    "real CSV and JSON business data",
+    "browser profiles and storage",
+    "credentials and live environment files",
+    "Git history",
+    "dependency installations"
+  ],
+  "checks": [
+    "private key headers",
+    "JWT-shaped tokens",
+    "credential-bearing URLs",
+    "known original account identifiers",
+    "local workstation paths",
+    "archive integrity"
+  ],
+  "limitations": "Pattern and file-scope checks are not a formal security certification. Test fixtures contain clearly synthetic credentials. Historical cloud build logs retain generic build paths."
+}

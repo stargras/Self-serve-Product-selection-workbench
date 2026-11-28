@@ -1,0 +1,152 @@
+✔ 首次决定保存完整商品信息并可从持久记录恢复 (8.01232ms)
+✔ 历史修改保存旧决定与原因 (9.027324ms)
+✔ 历史记录已不存在时拒绝错误重建 (1.42391ms)
+✔ 存储失败保持原决定与输入可重试 (1.23547ms)
+✔ 价格口径/筛选条件改变后，同商品同模式的旧AI任务也被拒绝 (2.243774ms)
+✔ 当前相同条件的任务仍可导回 (0.283201ms)
+✔ 历史其他商品决定不计入当前已选进度 (1.727533ms)
+✔ 当前已选商品的已保存决定计入进度 (0.922455ms)
+✔ 筛选失效后不显示本次已完成决定 (1.511352ms)
+✔ v0.3客户/证据/报价修订后拒绝旧AI任务 (0.90562ms)
+✔ 精确客单价不使用估算值；主动切换后可初筛，原值保持缺失 (48.061556ms)
+✔ 仅估算列也能筛选；精确0有效；无估算时不回退到精确值 (2.590405ms)
+✔ 缺日期与视频字段有明确解释；快照日期不等于上架或选品日期 (1.495579ms)
+✔ 近1天视频数据不能进入7天筛选 (1.030424ms)
+✔ 销量序列拒绝空项、无效、负数和错误天数，保留真实0 (0.530725ms)
+✔ 详情已采集的日期与连续日销量接入规则；差评率不冒充好评率 (8.00904ms)
+✔ 断日或失败详情不生成销量序列；不覆盖已有字段 (2.426715ms)
+✔ 采集结果的主图与来源页按ID进入CSV，不按同名商品串联 (2.284125ms)
+(node:20) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/collector/field-flow.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:21) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/collector/pair-poll.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 无 opener：轮询 waiting→approved 后携带内存 token 走 health/categories 成功连接 (22.714741ms)
+✔ postMessage 先达时单次完成，重复消息不重复连接，轮询随后停止 (3.899561ms)
+✔ 点取消连接立即终止轮询，推进到超时也不再请求 (2.118357ms)
+✔ 404 与 403 给出明确的升级/白名单提示，不静默挂住 (2.675392ms)
+✔ cancelled/expired/consumed 终态各自明确结束并恢复按钮 (3.030668ms)
+✔ 重新配对生成新 nonce，旧 nonce 的迟到 approved 被拒绝，仅新会话能完成 (4.021495ms)
+✔ destroy 后清理轮询定时器与 message 监听，不再发起请求 (1.70442ms)
+✔ 真实主流程停用v0.2自动淘汰，仅人工核实正式禁入可排除 (5.163902ms)
+✔ 客户A报价保存后，客户B从空报价开始，回到A准确恢复；同商品跨客户独立 (9.603717ms)
+✔ 更改客户未保存时不能进入旧报价；持久化失败保留输入不谎报保存成功 (1.408705ms)
+(node:28) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/collector/v03-customers.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ v0.3文档单套餐精确复算13.97/2.86/2.63 (3.798961ms)
+✔ 报价请求无成本也可反推上限，不能冒充报价 (0.266411ms)
+✔ 费率空白与显式零不同，零拿货成本允许但不能默认填 (1.589694ms)
+✔ 无证据、假日期、费率和占比越界均拒绝 (0.423102ms)
+✔ 成本过高无正盈亏ROI不可上线 (0.793126ms)
+✔ 多套餐用加权成交额除以加权广告成本，非平均ROI (0.472362ms)
+✔ 固定利润与利润率二选一，实际广告成本含运营费 (0.159511ms)
+✔ 区间重叠不取中值，未结束时段不比较 (0.358447ms)
+✔ 佣金低、玻璃、好评低与无销量都仅出线索 (0.68784ms)
+✔ 已确认禁入必须有正式依据 (0.409533ms)
+✔ 待报价不需要报价，但必须有客户和新品卖点记录 (0.328929ms)
+✔ 上线必须客户报价与全部六项自检且不接受旧档位 (0.225647ms)
+✔ 已报价状态不能凭空进入，草稿状态可保留缺项 (0.781627ms)
+(node:34) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/collector/v03.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 同 ID 跨来源互补：保留两个 ID，缺字段补齐，冲突保留原值并报告 (14.371231ms)
+✔ 合并纯函数：无 ID 无链接的行独立保留，不互相补字段 (0.791576ms)
+✔ 无 ID 同名异规格：不合并，独立保留且 sourceRow 唯一 (1.115974ms)
+✔ 序列列名兼容 en/em dash 与普通连字符，parseCSV 能解析 3–7 日序列 (3.334931ms)
+(node:35) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/cross-source-merge.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 跟款基线测款，今/昨 0.8 通过、低于 0.8 回落淘汰 (11.507485ms)
+✔ 跟款达人 10/11/30/31 分档 (0.926574ms)
+✔ 昨日低于跟款分界：淘汰且首因为进入条件，独立建议切回潜力股（不进观察候选） (0.337824ms)
+✔ 跟款模式下昨日未达门槛的家电商品，首因仍是模式进入条件而非家电好评 (0.26463ms)
+✔ 跟款缺 3–7 日序列时需求分为 null，不宣称持续增长 (1.027632ms)
+✔ 跟款沿用共享门槛：佣金不足淘汰、家电好评不足淘汰 (5.629618ms)
+✔ 缺拿货价时跟款利润分为 null，不编造 (0.278196ms)
+(node:85) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/evaluate-hit.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 普通好评率 85 进观察、90 通过 (3.867569ms)
+✔ 家电好评率不放宽，89% 淘汰 (0.438763ms)
+✔ 佣金 29.9 淘汰、30 通过、50 标高佣金且不覆盖通过 (9.204674ms)
+✔ 昨日0今日3 噪声淘汰；昨日0今日50 从零起量通过且无 Infinity (0.641027ms)
+✔ 昨日销量 1000 不达潜力股进入门槛：淘汰且首因为进入条件，另给切换建议而非观察 (0.392291ms)
+✔ 缺佣金、缺今昨销量判数据不可用；周窗口不冒充今昨 (0.694889ms)
+✔ 缺好评率、缺达人数进观察而非伪造通过 (0.514322ms)
+✔ 突增不足 2 倍淘汰、扎堆达人超 10 淘汰 (0.382144ms)
+✔ 排除词命中即淘汰，仿品/客群空词表标缺口不淘汰 (10.442385ms)
+(node:91) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/evaluate-potential.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 潜力股：利润 50 不通过（低于关键维 70 且低于通过线 60） (2.816019ms)
+✔ 潜力股：利润 69 不通过（未达关键维 70） (0.239387ms)
+✔ 潜力股：全维 60 但需求 69 不通过（需求未达关键维 70） (0.271203ms)
+✔ 潜力股：恰好达线（全维 60，需求/利润 70）才建议测款 (0.179323ms)
+✔ 潜力股：任一维 39 直接淘汰 (0.215788ms)
+✔ 潜力股：缺证据（有效分 null）只能待核，不能通过 (1.419928ms)
+✔ 跟款：差异化 69 不通过（未达关键维 70，但 ≥60 给观察而非淘汰） (0.364027ms)
+✔ 跟款：差异化 59（< 通过线 60）直接不建议跟款 (0.32542ms)
+✔ 跟款：缺 3–7 日序列导致需求 null，整体待核不通过 (0.484576ms)
+✔ 跟款：全维达标且无待核才建议跟款 (0.388893ms)
+✔ 跟款（原文第6节）：差异化/利润≥70，其余三维仅≥40 即可建议跟款，不要求全维≥60 (0.239665ms)
+✔ 跟款：利润 69 未达关键维 70，给观察而非通过 (0.219156ms)
+✔ 跟款：任一维 39（低于淘汰线40）直接不建议 (0.453271ms)
+(node:97) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/five-dim-conclusion.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ parsePercent 辨识百分数、小数比例与缺值，缺值不当 0 (1.897191ms)
+✔ buildMetricRange 区间中值试算并保留上下界 (0.3459ms)
+✔ resolveSalesCaliber 显式 24h 优先且可比，日历今昨标未校齐，周窗口不冒充今昨 (0.431257ms)
+✔ salesRatio 昨日为 0 不输出 Infinity，标记从零起量 (0.229339ms)
+✔ detectAppliance 家电类目命中，但洗衣机专用洗衣袋不误判 (0.513067ms)
+✔ dedupeProducts 产品 ID 优先、链接次之，品名相似不合并，报告重复数 (1.74833ms)
+(node:109) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/metrics-dedup.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 佣金收入原式：售价×佣金率−样品−运费−售后，毛佣金不等于净利润 (1.385023ms)
+✔ 任一成本缺失：净收入待核为 null，毛佣金仍可算，缺项不按 0 (0.400481ms)
+✔ 售价或佣金率缺失：毛佣金与净收入都待核 (0.203247ms)
+✔ 拿货毛利：售价−拿货价；拿货价未知待核，禁止按 0 (0.190223ms)
+✔ 综合复核：成本不齐时不可声称确定价格/利润优势 (0.972315ms)
+(node:110) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/profit.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 初评分需求分按公式且封顶，从零起量为 100，缺倍数为 null (1.023566ms)
+✔ 初评分利润分照附件公式，缺佣金为 null (0.450763ms)
+✔ 五维缺证据维度为 null 且建议待核，不建议直接测款 (1.406668ms)
+✔ 默认配置通过校验，破坏阈值后报错；指纹随模式变化 (1.965495ms)
+✔ 配置短哈希能区分阈值修改与词表新增，默认配置稳定 (1.539326ms)
+(node:121) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/scoring-config.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 罗盘页码范围 1–20 校验：合法、越界、起始大于结束 (0.966397ms)
+✔ 运行时能力协商：旧服务无 capabilities 拦截起始页>1，新服务按能力放行 (0.206501ms)
+✔ 同产品 ID 补数不丢、冲突可见、缺值不覆盖、匹配不到计数 (0.431977ms)
+✔ 同名不同规格、无共同 ID/链接不会被补数合并 (0.124882ms)
+✔ 三平台比价缺规格/日期/价格只标待核，不自动算价格优势 (0.210779ms)
+✔ 字段覆盖率统计必需字段缺口 (0.315487ms)
+(node:139) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://<REPO>/application/tests/selection-rules/supplement-pages.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to <REPO>/application/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ℹ tests 96
+ℹ suites 0
+ℹ pass 96
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1016.284778

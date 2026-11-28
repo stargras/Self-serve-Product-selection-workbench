@@ -1,0 +1,16 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>先读我</title><style>body{font:16px/1.8 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#222;max-width:1040px;margin:36px auto;padding:0 28px}h1{font-size:30px;line-height:1.4;color:#000}h2{font-size:23px;margin:36px 0 12px;color:#000}h3{font-size:19px;margin:28px 0 8px;color:#000}p{margin:10px 0}table{border-collapse:collapse;width:100%;font-size:14px;margin:18px 0;table-layout:auto}td,th{border:1px solid #d9d9d9;padding:10px 12px;vertical-align:middle;text-align:left;overflow-wrap:anywhere}th{background:#e8edf2;color:#000}code{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}li{margin:7px 0}@media print{body{max-width:none;margin:0;font-size:10.5pt}h1{font-size:22pt}h2{font-size:16pt;break-after:avoid}h3{font-size:13pt;break-after:avoid}table{font-size:9pt}tr{break-inside:avoid}thead{display:table-header-group}@page{size:A4;margin:18mm}}</style><body><h1>妙搭选品工作台 v0.3 客户技术交接包</h1>
+<p>先打开 docs/客户交付评估与待解决事项.html。也提供同名Markdown，浏览器版可直接阅读和打印。</p>
+<p>本包可供客户技术接收和验收准备，尚不代表所有权转移或生产验收完成。重点未完成项：客户租户及完整权限、客户罗盘授权、跨设备备份恢复、多人数据隔离、Windows真机和真实业务AI验收。</p>
+<p>当前原正式入口：https://bytedance.feishuapp.com/app/app_17jrh3sqy5f</p>
+<p>目录：</p>
+<ul>
+<li>application/ 当前云端应用源码，含补齐平台构建脚本和v0.3测试。</li>
+<li>application-source.zip 方便目标平台导入的源码子包，与application目录对应。</li>
+<li>local-collector/ 本机采集服务，包含Mac与Windows启动入口、空配置示例、协议来源及测试。</li>
+<li>docs/ 交付评估、操作手册、问题跟踪CSV和接收验收表。</li>
+<li>reference/ 原始v0.2与v0.3需求材料；原文中的假设和待核事项仍有效。</li>
+<li>validation/ 本轮测试结果、包内改动说明、发布版本和校验信息。</li>
+<li>MANIFEST.sha256 与 verify_package.py 文件完整性校验。</li>
+</ul>
+<p>已排除真实会话配置、Cookie、口令、浏览器数据、采集结果、缓存、安装依赖及Git历史。不能把原账号权限通过复制文件转交给客户。当前本机正式域名白名单已修改，但仍待重启采集服务并验证；客户新电脑需要自行配置。</p>
+<p>正文报告优先于local-collector内的历史README。历史测试数和旧功能描述不代表当前客户验收状态。</p></body></html>

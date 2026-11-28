@@ -1,0 +1,40 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>客户部署与操作手册</title><style>body{font:16px/1.8 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#222;max-width:1040px;margin:36px auto;padding:0 28px}h1{font-size:30px;line-height:1.4;color:#000}h2{font-size:23px;margin:36px 0 12px;color:#000}h3{font-size:19px;margin:28px 0 8px;color:#000}p{margin:10px 0}table{border-collapse:collapse;width:100%;font-size:14px;margin:18px 0;table-layout:auto}td,th{border:1px solid #d9d9d9;padding:10px 12px;vertical-align:middle;text-align:left;overflow-wrap:anywhere}th{background:#e8edf2;color:#000}code{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}li{margin:7px 0}@media print{body{max-width:none;margin:0;font-size:10.5pt}h1{font-size:22pt}h2{font-size:16pt;break-after:avoid}h3{font-size:13pt;break-after:avoid}table{font-size:9pt}tr{break-inside:avoid}thead{display:table-header-group}@page{size:A4;margin:18mm}}</style><body><h1>客户部署与操作手册</h1>
+<h2>开始前</h2>
+<p>请先阅读客户交付评估。下列命令是源码运行步骤，不代表客户账号、所有权和平台资源已经配置完成。客户管理员必须先完成自己的妙搭环境、插件、计费和授权设置。</p>
+<h2>妙搭应用</h2>
+<p>1. application目录是源码根目录。如平台要求上传项目ZIP，可使用包内application-source.zip；整个交接外层ZIP含文档和采集器，不应直接当单一前端项目导入。</p>
+<p>2. 在客户自己的妙搭环境使用可用的源码导入或开发流程。重新核对app标识、模型插件select_ai_structured_json_1、环境变量、访问范围及发布审批。不要复用原账号的环境文件。</p>
+<p>3. 平台源码要求Node至少22及npm至少10。若在本地开发，先按平台流程绑定客户项目；dev脚本会使用平台CLI同步环境，并可能更新平台依赖，不是离线脚本。客户依赖权限和CLI初始化未验收前，不承诺npm安装成功。</p>
+<p>4. 在已具备平台环境的副本中安装依赖并进行类型检查和构建；package-lock.json保留。npm run build使用bash并会清理该项目dist，构建前先保存版本；不要在在线开发入口上临时覆盖dist。Windows开发请使用平台环境或经验证的兼容shell。</p>
+<p>5. 生产启动应核对平台约定的产物工作目录：scripts/run.sh从dist目录运行server/main.js；根package.json的start指向main.js。目标环境必须验证实际启动路径，不应直接在源码根运行npm start后宣称可用。</p>
+<p>6. 发布后用客户账号打开正式链接。该域名的浏览器存储与原预览域名不同；原浏览器记录不会自动出现。</p>
+<h2>本机采集服务</h2>
+<p>1. 完整保留local-collector目录结构，collector/server.mjs会引用上一级index.html和collector-client.js。上一级页面是采集兼容测试入口，不等同正式妙搭v0.3主界面。</p>
+<p>2. 安装Node.js 22或更高版本。Mac使用collector/启动采集-Mac.command；若解压后执行位丢失，在该目录执行chmod +x 启动采集-Mac.command，或直接node server.mjs --open。Windows使用collector/启动采集-Windows.cmd。</p>
+<p>3. 第一次启动会生成collector/.local/config.json。保留host为127.0.0.1、port为8766，不开放公网。用客户自己的同一罗盘授权会话配置cookie、ua、msToken、verifyFp及_lid；不要把这些值发给别人。可选configure-account.py需Python3，并仅支持默认my-shop账号的交互配置；多店铺由维护人员在受控本机配置。</p>
+<p>4. 将实际工作台页面来源加入allowedOrigins。对于当前原正式应用，该值为https://bytedance.feishuapp.com；不要包含路径、查询参数或末尾斜杠。客户新应用若换域名，用新页面实际origin替换或增补；不要使用通配符。config.published.example.json提供空凭据示例，只用于新安装，不能覆盖已有真实配置。</p>
+<p>5. 账号会话配置由服务重新读取；host、port、accessToken和allowedOrigins变更需要重启。终端按Control+C停止，再运行原启动命令。关闭终端会停止取数服务。</p>
+<p>6. 正式应用第1步选择在线采集和本机系统，服务地址为http://127.0.0.1:8766。点击连接本机服务，在本机授权页核对工作台来源后点击连接此工作台；返回确认店铺和类目已加载。授权页过期或沿用旧标签时，取消连接后重新发起。</p>
+<p>7. 选择店铺、实际类目、近7天、起始页1、结束页1，先关闭可选补采，使用客户授权小样本验证。成功后再扩大采集范围；当前显式页码范围为1至20，未采到前页不能宣称全榜覆盖。</p>
+<p>8. 下载需要保留的JSON或CSV。服务任务只留内存最近20项，重启会丢失任务列表。其他电脑的127.0.0.1指向其他电脑自身，无法连接原开发者Mac。</p>
+<h2>连接问题排查</h2>
+<table><thead><tr><th>现象</th><th>核查与处理</th></tr></thead><tbody>
+<tr><td>服务未启动或端口占用</td><td>查看终端启动结果和8766端口；勿重复启动多个实例；定位占用后由维护人处理</td></tr>
+<tr><td>预览能连 正式版不能连</td><td>检查正式页面origin是否已加入allowedOrigins，并重启服务；此为本次已定位的问题</td></tr>
+<tr><td>一直等待授权</td><td>打开本机授权页，核对域名后批准；过期则取消并重新连接；不要复用旧state链接</td></tr>
+<tr><td>页面显示网络失败</td><td>检查浏览器本地网络访问权限、HTTPS到本机HTTP策略和企业策略；不得通过关闭安全保护解决</td></tr>
+<tr><td>有店铺但取数失败</td><td>核对授权会话、店铺权限、类目及窗口；登录过期则重新配置；验证码和风控交人工处理</td></tr>
+<tr><td>Mac页面误选Windows</td><td>改回真实服务系统；界面会核对平台标识</td></tr>
+<tr><td>换域名后历史为空</td><td>这是浏览器存储来源隔离，先走备份迁移流程，不要清空原浏览器存储</td></tr>
+</tbody></table>
+<h2>主流程验收</h2>
+<p>准备数据 → 明确需求 → 挑选候选 → 深挖自检 → 保存决定。每一步检查来源、统计日期、缺字段和状态。精确客单价缺失时如使用估计成交均价，应在界面明确选择；不得把估计值用于声称精确利润。</p>
+<p>内置自然语言解析支持已有字段及澄清流程；AI解析和AI分析当前仅允许虚构演示数据。真实业务AI需要完成发送范围和客户插件配置验收。不要把allowBusinessData改为true当成授权手续。</p>
+<p>报价先指定客户，再填来源、日期、规格、售价、拿货、快递和费率；确认缺项后试算。示例售价39.9、拿货16、快递3、费率5/8/13/2/8应约得广告预算13.97、支付ROI2.86、净成交ROI2.63。以上为公式回归样例，不是客户默认费率。未报价不可标可上线，最终由运营完成自检并确认。</p>
+<h2>测试和维护</h2>
+<p>应用回归，在application目录执行：</p>
+<p><code>node --import ./tests/collector/register.mjs --test tests/collector/*.test.* tests/selection-rules/*.test.ts</code></p>
+<p>本机服务回归，在local-collector/collector目录执行：</p>
+<p><code>node --test test/*.test.mjs</code></p>
+<p>本次应用测试运行时为Node v24.22.1；测试使用Node原生TypeScript能力，早期Node22版本未保证兼容。产品声明Node至少22，交付方仍需固定客户实际版本并复验。HTTP测试需要允许本机监听端口，测试使用虚构响应，不要求真实Cookie。</p>
+<p>升级前备份源码和客户授权范围内的业务记录；本机配置留在客户设备安全位置。恢复旧版本需同步核对记录格式；现阶段没有完整的自动恢复工具。异常日志发送给维护方前去除凭据和业务原文。</p></body></html>

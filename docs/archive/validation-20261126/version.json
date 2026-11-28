@@ -1,0 +1,38 @@
+{
+  "businessVersion": "v0.3",
+  "auditDate": "2026-11-26",
+  "timezone": "Asia/Shanghai",
+  "cloudCommit": "1665743b89b7a974bcc0870b904e4b6b27b581f5",
+  "publishedOriginalApp": "https://bytedance.feishuapp.com/app/app_17jrh3sqy5f",
+  "ownershipTransferred": false,
+  "customerDeploymentVerified": false,
+  "coreSha256": {
+    "client/src/pages/selection-workbench/interface.ts": "f290bfe17381ef60e550d0a236e495b99ba39986a09186751a955217f52b3271",
+    "client/src/pages/selection-workbench/SelectionWorkbench.tsx": "9d8e6d8ad3a3a0d13dfe1c7062a15771c8c3c914340e22c37522689646ddf146",
+    "client/src/pages/selection-workbench/wizard-state.ts": "40a22a94da9dea99c7c9380488ac6d8a01a957b55e79b3f1e25aa0eb68c7c16e",
+    "client/src/pages/selection-workbench/selection-strategy.ts": "7b67459318c3dabb72a3b807edf08eb11799ca0b4981fa6349590efaf0265e9d",
+    "client/src/pages/selection-workbench/v03.ts": "42f687ccd0c9c2783c2699c2f43e64b4a7ea9ba2527f919438681c0e5f708023",
+    "client/src/pages/selection-workbench/v03-ui.ts": "e05fd12d13719e0a99b9df7e001c8918b13d459f1de0d94de58378ce1ed532ec"
+  },
+  "coreMatchesVerifiedSnapshot": {
+    "client/src/pages/selection-workbench/interface.ts": true,
+    "client/src/pages/selection-workbench/SelectionWorkbench.tsx": true,
+    "client/src/pages/selection-workbench/wizard-state.ts": true,
+    "client/src/pages/selection-workbench/selection-strategy.ts": true,
+    "client/src/pages/selection-workbench/v03.ts": true,
+    "client/src/pages/selection-workbench/v03-ui.ts": true
+  },
+  "applicationTests": {
+    "tests": 96,
+    "pass": 96,
+    "fail": 0,
+    "runtime": "Node v24.22.1"
+  },
+  "collectorTests": {
+    "tests": 38,
+    "pass": 27,
+    "fail": 11,
+    "reason": "11 HTTP cases blocked at listen EPERM 127.0.0.1"
+  },
+  "localProductionConnection": "origin configuration corrected; restart and browser verification pending"
+}

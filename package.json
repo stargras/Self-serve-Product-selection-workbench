@@ -1,0 +1,14 @@
+{
+  "name": "selection-platform-baseline",
+  "version": "0.3.0-baseline.20261128",
+  "private": true,
+  "description": "Repository tools for the Miaoda selection workbench and local collector",
+  "engines": { "node": ">=24.22.3" },
+  "scripts": {
+    "test": "node scripts/test.mjs",
+    "test:application": "node scripts/test.mjs application",
+    "test:collector": "node scripts/test.mjs collector",
+    "collector:start": "node local-collector/collector/server.mjs --open",
+    "check:secrets": "python3 scripts/check-secrets.py"
+  }
+}

@@ -1,0 +1,63 @@
+(node:50220) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+> fullstack-nestjs-template@2.3.0 build:prod
+> npm run build:server && npm run build:client
+
+(node:50232) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+> fullstack-nestjs-template@2.3.0 build:server
+> NODE_ENV=production nest build
+
+(node:50244) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+>  SWC  Running...
+(node:50244) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:50244) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Successfully compiled: 15 files with swc (77.53ms)
+(node:50278) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+> fullstack-nestjs-template@2.3.0 build:client
+> NODE_ENV=production vite build --config vite.config.ts
+
+(node:50290) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+vite v8.2.2 building client environment for production...
+transforming...
+(node:50290) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/gem/workspace/code/tailwind.config.ts?id=1795627044439 is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/gem/workspace/code/package.json.
+✓ 3724 modules transformed.
+rendering chunks...
+
+ WARN  inlineDynamicImports option is ignored because codeSplitting: false is set.
+
+[miaoda-polyfill] generated assets/polyfills.js (53KB)
+SourceMapUploadPlugin: Starting sourcemap consolidation process...
+SourceMapUploadPlugin: Consolidated assets/index-DBIgwFWb.js.map to /home/gem/workspace/code/dist/sourcemaps/client/assets/index-DBIgwFWb.js.map
+SourceMapUploadPlugin: Consolidated assets/radix-Cv86-gy3.js.map to /home/gem/workspace/code/dist/sourcemaps/client/assets/radix-Cv86-gy3.js.map
+computing gzip size...
+dist/client/routes.json                              0.04 kB │ gzip:   0.06 kB
+dist/client/client/index.html                        5.66 kB │ gzip:   2.08 kB
+dist/client/assets/polyfills.js                     54.50 kB
+dist/client/assets/index-SbvjgeAE.css              227.49 kB │ gzip:  34.83 kB
+dist/client/assets/rolldown-runtime-hePW80VL.js      0.71 kB │ gzip:   0.42 kB
+dist/client/assets/radix-Cv86-gy3.js                74.52 kB │ gzip:  25.95 kB │ map:   357.33 kB
+dist/client/assets/index-DBIgwFWb.js             1,174.48 kB │ gzip: 381.73 kB │ map: 5,154.37 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 3.54s
+[html-output] Moved: /home/gem/workspace/code/dist/client/client/index.html -> /home/gem/workspace/code/dist/client/index.html
+[html-output] Minified: /home/gem/workspace/code/dist/client/index.html
+EXIT=0
