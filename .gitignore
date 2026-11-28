@@ -1,0 +1,46 @@
+# Credentials and machine-specific state
+.env
+.env.*
+!.env.example
+!.env.*.example
+.local/
+config.local.json
+*.pem
+*.key
+*.p12
+*.pfx
+.force/
+.spark/
+.config/
+.agent/
+.agents/
+.claude/
+.codex/
+.playwright-cli/
+browser-profile*/
+storage-state*.json
+
+# Dependencies, builds, runtime output, business exports
+node_modules/
+dist/
+build/
+coverage/
+exports/
+logs/
+*.log
+*.pid
+*.lock
+!package-lock.json
+.npm_cache/
+.eslintcache
+*.tsbuildinfo
+tmp/
+temp/
+.DS_Store
+Thumbs.db
+
+# Retained historical evidence (read-only, not live runtime output)
+!docs/archive/validation-20261126/*.log
+!application/client/public/downloads/*.log
+!application/client/public/downloads/verification/logs/
+!application/client/public/downloads/verification/logs/*.log
