@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [application, collector]
+        suite: [application, collector, deployment]
     steps:
       - uses: actions/checkout@v7
         with:

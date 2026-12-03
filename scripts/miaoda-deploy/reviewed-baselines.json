@@ -1,0 +1,34 @@
+{
+  "publishedBaselines": [
+    {
+      "sha": "23239a0a6d2e83db0082d8c87e56aacb00bb4a20",
+      "tree": "c91c56d021afdedba1581a8d0c10b6467fffd5a1"
+    },
+    {
+      "sha": "d11f061512c8d692d789ee6c57787f55a7001787",
+      "tree": "96d82e1932a58cbf688bcb8036f1e92e9de173d7"
+    }
+  ],
+  "reviewedEditorChanges": [
+    {
+      "platform_path": "client/src/pages/selection-workbench/interface.ts",
+      "published_blob": "2f40a466c864d87fde9bc3a9aa865c73b13d51c8",
+      "source_blob": "bae68b88aeea43f3bf2788f40ef39572e7678a7e"
+    },
+    {
+      "platform_path": "client/src/pages/selection-workbench/wizard-state.ts",
+      "published_blob": "56a238042d1a1b04c7c74557ecb93d82d61b8811",
+      "source_blob": "8011944ae6a1862330ed29c83205f90b9390c1d8"
+    },
+    {
+      "platform_path": "package-lock.json",
+      "published_blob": "aafd84fa2e88f0d476e6e0c91d808ba7d486dd90",
+      "source_blob": "885d0cb27b8982cabd9d1a47ce89088529faba33"
+    },
+    {
+      "platform_path": "package.json",
+      "published_blob": "2e12c963b8f3beb5503be39acf8c8d8e5dacda97",
+      "source_blob": "88abd8bf096ef854f9d96ff4daf7a8a447365dc4"
+    }
+  ]
+}
