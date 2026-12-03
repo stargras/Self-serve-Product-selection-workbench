@@ -211,6 +211,7 @@ const SelectionWorkbench = () => {
                       <div className="field"><div className="field-top"><label htmlFor="decision">原表决策</label><span className="mark" id="mark-decision" /></div><select id="decision"><option value="">状态不限</option><option value="picked">原表已选中</option><option value="rejected">原表未选中</option><option value="pending">原表未填写</option><option value="other">原表其他状态</option></select></div>
                       <div className="field"><div className="field-top"><label htmlFor="store">店铺名称含</label><span className="mark" id="mark-store" /></div><input id="store" maxLength={80} placeholder="店铺名称关键词" /></div>
                     </div>
+                    <label className="tick subtle"><input type="checkbox" id="excludeFlagship" /><span>排除品牌旗舰店商品（旗舰店状态未识别的商品会保留并标「待核」）。</span></label>
                     <label className="tick subtle"><input type="checkbox" id="includeBand" /><span>将完整落入目标客单价的商品区间列为「待核价候选」。原始筛选价带仅作备注。</span></label>
                     <p className="subtle">视频指标按区间下限确认达标；标为近 1 天的数据不参与近 7 天筛选。选品日期和上架时间分别筛选。</p>
                   </details>
@@ -244,7 +245,7 @@ const SelectionWorkbench = () => {
                 <div className="section-title"><span className="number mono">02+</span><h2 id="rule-mode-title">选品规则模式</h2></div>
                 <span id="rule-version" className="pill" />
               </header>
-              <p className="sub">目标：选出值得让客户报价的商品。潜力/跟款只保留观察视角；佣金、销量倍数、销量下限、好评率、达人数量只作线索，不自动淘汰；仅排除词、家电好评线、昨日分界为硬排除。正式禁入须人工核实依据。</p>
+              <p className="sub">目标：选出值得让客户报价的商品。潜力/跟款只保留观察视角；排除词、家电好评线、昨日分界、佣金、销量倍数、销量下限、好评率、达人数量均只作线索或待核提示，不自动淘汰；缺哪项数据只影响依赖它的判断。仅人工核实并有正式依据的禁入会被排除。</p>
               <div id="rule-mode-tabs" className="rule-mode-tabs" role="tablist" aria-label="选品规则模式">
                 <button type="button" role="tab" id="rule-tab-basic" className="btn" data-rule-mode="basic" aria-pressed="true">基础筛选</button>
                 <button type="button" role="tab" id="rule-tab-potential" className="btn" data-rule-mode="potential" aria-pressed="false">潜力线索</button>

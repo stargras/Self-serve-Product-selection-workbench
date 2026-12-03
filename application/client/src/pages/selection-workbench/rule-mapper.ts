@@ -59,7 +59,7 @@ function parseCount(raw: string | undefined): number | null {
 }
 
 // 旗舰店：只认明确的是/否；空或无法识别返回 null（界面标「待核」），绝不默认为非旗舰。
-function parseFlagship(raw: string | undefined): boolean | null {
+export function parseFlagship(raw: string | undefined): boolean | null {
   const text = String(raw ?? '').normalize('NFKC').trim();
   if (['是', 'true', '1', 'Y', 'y', '旗舰店'].includes(text)) return true;
   if (['否', 'false', '0', 'N', 'n', '非旗舰店'].includes(text)) return false;

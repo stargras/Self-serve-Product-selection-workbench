@@ -60,8 +60,9 @@ test('缺佣金、缺今昨销量不整体拦截；仅对应规则标缺数据�
 
   const weekOnly = evaluateProduct(weekOnlyProduct(), 'potential', config);
   assert.notEqual(weekOnly.verdict, 'unavailable');
-  assert.ok(weekOnly.missingFields.includes('今日/昨日销量'));
-  assert.ok(weekOnly.pendingChecks.some((c) => c.includes('缺数据，无法判断')));
+  assert.ok(weekOnly.missingFields.includes('今日销量'));
+  assert.ok(weekOnly.missingFields.includes('昨日销量'));
+  assert.equal(weekOnly.verdict, 'watch');
   assert.ok(!weekOnly.evidence.some((e) => e.label === '今日/昨日销量'));
 });
 
@@ -100,4 +101,33 @@ test('排除词命中只作履约线索，不硬淘汰；仿品/客群空词表�
   assert.ok(excluded.pendingChecks.includes('履约风险线索：品名或类目含「玻璃」，报价时确认包装与货损'));
   const base = potential({});
   assert.ok(base.pendingChecks.some((text) => text.includes('缺口')));
+});
+
+test('仅缺今日：昨日分界照常执行，今日下限与突增待核，结论保守', () => {
+  const r = potential({ todayMid: null, yesterdayMid: 1200 });
+  assert.deepEqual(r.missingFields.filter((f) => f.includes('销量')), ['今日销量']);
+  assert.equal(r.suggestSwitch, 'hit');
+  assert.equal(r.verdict, 'watch');
+  assert.ok(!r.evidence.some((e) => e.label === '今日销量'));
+});
+
+test('仅缺昨日：今日下限照常执行，分界与突增待核，不会判测款', () => {
+  const low = potential({ todayMid: 3, yesterdayMid: null });
+  assert.deepEqual(low.missingFields.filter((f) => f.includes('销量')), ['昨日销量']);
+  assert.ok(low.pendingChecks.some((t) => t.includes('低于下限')));
+  const ok = potential({ todayMid: 300, yesterdayMid: null });
+  assert.equal(ok.verdict, 'watch');
+});
+
+test('仅有七天数据：今昨均缺，不以七天替代，不判测款', () => {
+  const r = evaluateProduct(weekOnlyProduct(), 'potential', config);
+  assert.deepEqual(r.missingFields.filter((f) => f.includes('销量')), ['今日销量', '昨日销量']);
+  assert.notEqual(r.verdict, 'trial');
+});
+
+test('跟款：仅缺今日时昨日分界执行，回落待核且不判测款', () => {
+  const r = evaluateProduct(makeProduct({ todayMid: null, yesterdayMid: 50 }), 'hit', config);
+  assert.equal(r.suggestSwitch, 'potential');
+  assert.ok(r.missingFields.includes('今日销量'));
+  assert.notEqual(r.verdict, 'trial');
 });

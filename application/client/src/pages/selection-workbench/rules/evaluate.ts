@@ -209,33 +209,47 @@ function evaluatePotential(product: RuleProduct, config: RuleConfig): RuleEvalua
   if (product.isFlagship === true) clues.push('品牌旗舰店商品，需核实是否为大品牌主导，不直接作为测款对象');
   if (product.isFlagship === null) partial.pendingChecks.push('是否品牌旗舰店未知，待核');
 
-  const hasDaily = product.today !== null && product.yesterday !== null;
   let ratio: number | null = null;
   let fromZero = false;
-  if (!hasDaily) {
-    // 缺今日/昨日销量：不填 0、不用近 7 天销量替代；今昨相关规则（分界、今日下限、突增倍数）只标缺数据。
-    partial.missingFields.push('今日/昨日销量');
-    partial.pendingChecks.push('今日/昨日销量规则（昨日分界、今日下限、突增倍数）：缺数据，无法判断。');
+  const clues2 = clues;
+  const todayMid = product.today?.range.mid ?? null;
+  const yesterdayMid = product.yesterday?.range.mid ?? null;
+  // 按规则字段依赖独立判断：今日下限只需今日；昨日分界只需昨日；突增倍数需两者且时间对齐。缺数不填 0，不用近 7 天替代。
+  if (todayMid === null) {
+    partial.missingFields.push('今日销量');
+    partial.pendingChecks.push('今日销量下限：缺今日销量，待核（不以近7天销量替代）。');
+    clues2.push('缺今日销量，今日下限与突增判断待核');
   } else {
-    const todayMid = product.today!.range.mid;
-    const yesterdayMid = product.yesterday!.range.mid;
-    ({ ratio, fromZero } = salesRatio(todayMid, yesterdayMid));
-    partial.evidence.push({
-      label: '今日/昨日销量',
-      value: `今日中值 ${todayMid} 件、昨日中值 ${yesterdayMid} 件${
-        fromZero ? '（昨日为 0，从零起量）' : ratio !== null ? `，倍数 ${ratio.toFixed(2)}` : ''
-      }`,
-    });
+    partial.evidence.push({ label: '今日销量', value: `中值 ${todayMid} 件（原 ${product.today!.raw || '区间'}）` });
+    if (todayMid < config.potential.todayMin.value) {
+      clues2.push(`今日 ${todayMid} 件低于下限 ${config.potential.todayMin.value}，疑似 0→少量噪声，需核实`);
+    }
+  }
+  if (yesterdayMid === null) {
+    partial.missingFields.push('昨日销量');
+    partial.pendingChecks.push('昨日销量分界：缺昨日销量，待核（不以近7天销量替代）。');
+    clues2.push('缺昨日销量，模式分界与突增判断待核');
+  } else {
+    partial.evidence.push({ label: '昨日销量', value: `中值 ${yesterdayMid} 件（原 ${product.yesterday!.raw || '区间'}）` });
     if (yesterdayMid >= config.boundary.yesterdaySplit.value) {
-      clues.push(`昨日销量 ${yesterdayMid} ≥ 分界 ${config.boundary.yesterdaySplit.value}，已较大，可考虑切换到「${RULE_MODE_LABELS.hit}」模式`);
+      clues2.push(`昨日销量 ${yesterdayMid} ≥ 分界 ${config.boundary.yesterdaySplit.value}，已较大，可考虑切换到「${RULE_MODE_LABELS.hit}」模式`);
       partial.suggestSwitch = 'hit';
     }
-    if (todayMid < config.potential.todayMin.value) {
-      clues.push(`今日 ${todayMid} 件低于下限 ${config.potential.todayMin.value}，疑似 0→少量噪声，需核实`);
-    }
-    if (fromZero) partial.fromZero = true;
-    if (!fromZero && ratio !== null && ratio < config.potential.surgeRatio.value) {
-      clues.push(`今/昨倍数 ${ratio.toFixed(2)} 低于 ${config.potential.surgeRatio.value} 倍，突增不足，需核实`);
+  }
+  if (todayMid !== null && yesterdayMid !== null) {
+    if (!product.today!.timeAligned || !product.yesterday!.timeAligned) {
+      partial.pendingChecks.push('突增倍数：今昨统计口径未校齐，待核（不比较未结束的今日与昨日全天）。');
+      clues2.push('今昨统计口径未校齐，突增倍数待核');
+    } else {
+      ({ ratio, fromZero } = salesRatio(todayMid, yesterdayMid));
+      partial.evidence.push({
+        label: '今日/昨日销量',
+        value: `今/昨${fromZero ? '：昨日为 0，从零起量' : ratio !== null ? `倍数 ${ratio.toFixed(2)}` : ''}`,
+      });
+      if (fromZero) partial.fromZero = true;
+      if (!fromZero && ratio !== null && ratio < config.potential.surgeRatio.value) {
+        clues2.push(`今/昨倍数 ${ratio.toFixed(2)} 低于 ${config.potential.surgeRatio.value} 倍，突增不足，需核实`);
+      }
     }
   }
 
@@ -275,26 +289,38 @@ function evaluateHit(product: RuleProduct, config: RuleConfig): RuleEvaluation {
   if (product.isFlagship === true) clues.push('品牌旗舰店商品，需核实是否为大品牌主导，不直接作为跟款对象');
   if (product.isFlagship === null) partial.pendingChecks.push('是否品牌旗舰店未知，待核');
 
-  const hasDaily = product.today !== null && product.yesterday !== null;
   let ratio: number | null = null;
   const watchReasons: string[] = [...clues];
-  if (!hasDaily) {
-    partial.missingFields.push('今日/昨日销量');
-    partial.pendingChecks.push('今日/昨日销量规则（昨日分界、回落线）：缺数据，无法判断。');
+  const todayMid = product.today?.range.mid ?? null;
+  const yesterdayMid = product.yesterday?.range.mid ?? null;
+  if (yesterdayMid === null) {
+    partial.missingFields.push('昨日销量');
+    partial.pendingChecks.push('昨日销量分界：缺昨日销量，待核（不以近7天销量替代）。');
+    watchReasons.push('缺昨日销量，模式分界与回落判断待核');
   } else {
-    const todayMid = product.today!.range.mid;
-    const yesterdayMid = product.yesterday!.range.mid;
-    ({ ratio } = salesRatio(todayMid, yesterdayMid));
-    partial.evidence.push({
-      label: '今日/昨日销量',
-      value: `今日中值 ${todayMid} 件、昨日中值 ${yesterdayMid} 件${ratio !== null ? `，今/昨比 ${ratio.toFixed(2)}` : ''}`,
-    });
+    partial.evidence.push({ label: '昨日销量', value: `中值 ${yesterdayMid} 件（原 ${product.yesterday!.raw || '区间'}）` });
     if (yesterdayMid < config.boundary.yesterdaySplit.value) {
       watchReasons.push(`昨日销量 ${yesterdayMid} < 分界 ${config.boundary.yesterdaySplit.value}，按原文更接近潜力股，可考虑切换`);
       partial.suggestSwitch = 'potential';
     }
-    if (ratio !== null && ratio < config.hit.pullbackRatio.value) {
-      watchReasons.push(`今/昨比 ${ratio.toFixed(2)} 低于回落线 ${config.hit.pullbackRatio.value}，疑似见顶，需核实`);
+  }
+  if (todayMid === null) {
+    partial.missingFields.push('今日销量');
+    partial.pendingChecks.push('回落线：缺今日销量，待核（不以近7天销量替代）。');
+    watchReasons.push('缺今日销量，回落判断待核');
+  } else {
+    partial.evidence.push({ label: '今日销量', value: `中值 ${todayMid} 件（原 ${product.today!.raw || '区间'}）` });
+  }
+  if (todayMid !== null && yesterdayMid !== null) {
+    if (!product.today!.timeAligned || !product.yesterday!.timeAligned) {
+      partial.pendingChecks.push('回落线：今昨统计口径未校齐，待核。');
+      watchReasons.push('今昨统计口径未校齐，回落判断待核');
+    } else {
+      ({ ratio } = salesRatio(todayMid, yesterdayMid));
+      partial.evidence.push({ label: '今日/昨日销量', value: ratio !== null ? `今/昨比 ${ratio.toFixed(2)}` : '昨日为 0，比值不适用' });
+      if (ratio !== null && ratio < config.hit.pullbackRatio.value) {
+        watchReasons.push(`今/昨比 ${ratio.toFixed(2)} 低于回落线 ${config.hit.pullbackRatio.value}，疑似见顶，需核实`);
+      }
     }
   }
 

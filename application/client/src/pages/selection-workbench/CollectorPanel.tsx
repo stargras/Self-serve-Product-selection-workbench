@@ -36,6 +36,19 @@ const CollectorPanel = () => {
             </button>
           </div>
         </div>
+        <div className="collector-recovery">
+          <div className="controls">
+            <button id="collector-pair-cancel" className="btn small" type="button" hidden>
+              取消连接
+            </button>
+            <button id="collector-pair-open" className="btn small" type="button" hidden>
+              打开本机授权页
+            </button>
+          </div>
+          <p id="collector-pair-note" className="note" role="status" aria-live="polite">
+            点「连接本机服务」会打开本机服务窗口完成配对；内置浏览器无回传时，可改用「打开本机授权页」。口令不会写入本地存储、日志或服务端。
+          </p>
+        </div>
 
         <div className="collector-main">
           <div className="field">
@@ -136,18 +149,6 @@ const CollectorPanel = () => {
               />
             </div>
           </div>
-          <div className="controls">
-            <button id="collector-pair-cancel" className="btn small" type="button" hidden>
-              取消连接
-            </button>
-            <button id="collector-pair-open" className="btn small" type="button" hidden>
-              打开本机授权页
-            </button>
-          </div>
-          <p id="collector-pair-note" className="note" role="status" aria-live="polite">
-            点「连接本机服务」会打开本机服务窗口完成配对；内置浏览器无回传时，可改用「打开本机授权页」。口令不会写入本地存储、日志或服务端。
-          </p>
-
           <div className="row">
             <div className="field">
               <label htmlFor="collector-page-start">榜单起始页</label>

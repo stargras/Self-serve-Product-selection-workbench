@@ -108,38 +108,33 @@ export interface ResolvedSales {
 
 export function resolveSalesCaliber(input: SalesCaliberInput): ResolvedSales {
   const { source } = input;
-  if (input.rolling24h && input.rollingPrev24h) {
+  // 今日、昨日各自取数，互不捆绑；缺一边就只缺那一边，不填 0、不用近 7 天替代。
+  const todayRolling = input.rolling24h;
+  const yesterdayRolling = input.rollingPrev24h;
+  const today = todayRolling
+    ? makeSalesMetric(todayRolling, 'rolling24h', true, todayRolling.raw, source)
+    : input.calendarToday
+      ? makeSalesMetric(input.calendarToday, 'calendar', false, input.calendarToday.raw, source)
+      : null;
+  const yesterday = yesterdayRolling
+    ? makeSalesMetric(yesterdayRolling, 'rolling24h', true, yesterdayRolling.raw, source)
+    : input.calendarYesterday
+      ? makeSalesMetric(input.calendarYesterday, 'calendar', false, input.calendarYesterday.raw, source)
+      : null;
+  if (today || yesterday) {
+    const caliber = (today ?? yesterday)!.caliber;
+    const mixed = today && yesterday && today.caliber !== yesterday.caliber;
     return {
-      today: makeSalesMetric(input.rolling24h, 'rolling24h', true, input.rolling24h.raw, source),
-      yesterday: makeSalesMetric(
-        input.rollingPrev24h,
-        'rolling24h',
-        true,
-        input.rollingPrev24h.raw,
-        source,
-      ),
-      caliber: 'rolling24h',
-      note: '采用显式近24小时/前24小时销量，口径可比；区间按中值试算。',
-    };
-  }
-  if (input.calendarToday && input.calendarYesterday) {
-    return {
-      today: makeSalesMetric(
-        input.calendarToday,
-        'calendar',
-        false,
-        input.calendarToday.raw,
-        source,
-      ),
-      yesterday: makeSalesMetric(
-        input.calendarYesterday,
-        'calendar',
-        false,
-        input.calendarYesterday.raw,
-        source,
-      ),
-      caliber: 'calendar',
-      note: '日历今日/昨日试算，当前全天昨日与尚未结束的今日时间未校齐，结论需补数确认。',
+      today,
+      yesterday,
+      caliber,
+      note: !today || !yesterday
+        ? `仅有${today ? '今日' : '昨日'}销量，缺${today ? '昨日' : '今日'}销量；依赖缺失字段的规则待核。`
+        : mixed
+          ? '今日与昨日来自不同统计口径，增长/回落规则待核。'
+          : caliber === 'rolling24h'
+            ? '采用显式近24小时/前24小时销量，口径可比；区间按中值试算。'
+            : '日历今日/昨日试算，当前全天昨日与尚未结束的今日时间未校齐，结论需补数确认。',
     };
   }
   if (input.weekVideo) {
