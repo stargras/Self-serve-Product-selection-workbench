@@ -142,3 +142,80 @@ dialog{width:min(680px,calc(100% - 28px));max-height:90vh;padding:22px;border:1p
 @media(max-width:680px){.deep-selector select{min-width:0;width:100%}}
 @media(max-width:880px){.wizard-top{gap:5px}.wizard-tab{padding:8px 7px;gap:6px}.wizard-tab-text small{display:none}.wizard-tab-text b{font-size:12px}}
 @media(max-width:680px){.wizard-top{display:flex;overflow-x:auto;scrollbar-width:none}.wizard-top::-webkit-scrollbar{display:none}.wizard-tab{flex:0 0 auto;min-width:108px}.wizard-footer{flex-direction:column;align-items:stretch}.wizard-footer-right{justify-content:space-between}.wizard-heading{padding:12px 14px}.wizard-heading h2{font-size:18px}}
+
+/* 在线采集面板：默认只露出必要操作，其余收进高级设置 */
+.collector-panel{margin:12px 0 4px;border:1px solid var(--line);border-radius:12px;background:#fbfcf7;padding:10px 14px}
+.collector-panel>summary{cursor:pointer;font-weight:650;color:var(--forest)}
+.collector-form{display:grid;gap:14px;margin-top:12px}
+.collector-conn{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:var(--white);border:1px solid var(--line)}
+.collector-conn-status{display:flex;align-items:center;gap:10px}
+.collector-conn-text{font-size:13px;color:var(--ink);font-weight:600}
+.collector-main{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.collector-main .field{margin-bottom:0}
+.collector-quick{display:flex;flex-wrap:wrap;gap:8px}
+.collector-actions{gap:8px;padding-top:4px;border-top:1px dashed var(--line)}
+.collector-advanced{border:1px dashed #cbd9ce;border-radius:10px;background:var(--white);padding:8px 12px}
+.collector-advanced>summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:600}
+.collector-advanced>*{margin-top:10px}
+.collector-enrich{display:grid;gap:6px;margin-top:10px}
+.collector-detail-limit{max-width:260px;margin-bottom:0}
+.collector-windows{border:0;padding:0;margin:10px 0 0}
+.collector-windows legend{font-size:13px;font-weight:650;margin-bottom:4px}
+@media(max-width:680px){.collector-conn{flex-direction:column;align-items:stretch}}
+
+/* 采集面板扁平化：去掉嵌套边框，仅保留分隔线与统一间距 */
+.collector-panel.data-help{border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none;padding:14px 0 0;margin:14px 0 0}
+.collector-panel>summary{font-size:14px;color:var(--forest);font-weight:700;padding:2px 0}
+.collector-form{gap:12px;margin-top:12px;max-width:880px}
+.collector-conn{border:0;background:transparent;padding:0;border-radius:0}
+.collector-conn-status .subtle{font-size:12px;color:var(--muted)}
+.collector-conn-text{font-size:13px;font-weight:600;color:var(--ink)}
+.collector-main{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px 16px}
+.collector-main .field label{font-size:12.5px;color:var(--muted);font-weight:600}
+.collector-main input,.collector-main select{background:var(--white);min-height:38px}
+.collector-quick{gap:6px}
+.collector-quick .btn.small{background:transparent;border-color:transparent;color:var(--accent);padding:4px 6px;text-decoration:underline;text-underline-offset:3px}
+.collector-actions{border-top:0;padding-top:0;margin-top:2px}
+.collector-actions .btn.primary{min-height:40px;padding:8px 18px}
+.collector-actions .btn.small{min-height:36px}
+.collector-progress,#collector-progress{margin:0}
+.collector-advanced{border:0;background:transparent;padding:0;margin-top:4px}
+.collector-advanced>summary{font-size:12.5px;color:var(--muted);font-weight:600;padding:4px 0}
+.collector-advanced>*{margin-top:10px}
+.collector-advanced .field label{font-size:12.5px;color:var(--muted);font-weight:600}
+.collector-advanced input,.collector-advanced select{background:var(--white)}
+.collector-windows legend{font-size:12.5px;color:var(--muted);font-weight:600}
+.collector-enrich .subtle{font-size:12.5px;color:var(--muted);font-weight:600}
+
+/* ===== 统一视觉：单一无衬线字体 + 单一主色 + 按钮层级 ===== */
+.selection-workbench{--serif:var(--body);--mono:var(--body);font-feature-settings:"tnum" 1}
+.selection-workbench h1,.selection-workbench h2,.selection-workbench h3,.selection-workbench h4{font-family:var(--body);font-weight:650;letter-spacing:0}
+.selection-workbench .hero h1,.selection-workbench .wizard-heading h2{font-family:var(--body)}
+.selection-workbench .mono{letter-spacing:0;font-family:var(--body)}
+
+/* 颜色：正文墨色 + 一个主色 + 中性灰；语义色仅用于状态 */
+.selection-workbench{--accent:#1f6b52}
+.selection-workbench .wizard-heading{background:#163a31;border:0;border-radius:12px}
+.selection-workbench .wizard-heading .sub,.selection-workbench .wizard-status{color:#cfe0d4}
+.selection-workbench .wizard-tab,.selection-workbench .btn,.selection-workbench input,.selection-workbench select,.selection-workbench textarea{border-color:#d5ddd6}
+.selection-workbench .collector-panel,.selection-workbench .collector-advanced,.selection-workbench .csv-file-label,.selection-workbench .csv-paste-panel,.selection-workbench .wizard-reconcile,.selection-workbench .supplement-form{background:transparent}
+.selection-workbench .collector-panel,.selection-workbench #data-pane-csv>.controls{border-color:#e3e9e3}
+
+/* 按钮层级：每组只一个主按钮，其余降为描边次要按钮 */
+.selection-workbench .btn.primary{background:var(--forest);border-color:var(--forest);color:#fffefa}
+.selection-workbench .btn{background:#fffefa;color:var(--forest);border-color:#cfdbd1;font-weight:600}
+.selection-workbench .btn.ghost,.selection-workbench .btn.small.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.selection-workbench .btn:hover:not(:disabled){background:#eef4ef;border-color:#9fb8a7}
+.selection-workbench #data-pane-csv .btn,.selection-workbench #data-pane-csv .csv-file-label{font-size:13px}
+.selection-workbench #upload{background:var(--forest);border-color:var(--forest);color:#fffefa}
+.selection-workbench #upload:hover:not(:disabled){background:var(--accent);border-color:var(--accent)}
+.selection-workbench #demo,.selection-workbench #remove,.selection-workbench #enterprise-load,.selection-workbench #snapshot-load{background:transparent;border-color:transparent;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.selection-workbench .collector-quick .btn.small{background:transparent;border-color:transparent;color:var(--accent)}
+.selection-workbench .collector-actions .btn:not(.primary){background:#fffefa}
+
+/* 采集面板内按钮收敛为两排：主操作 + 次要操作 */
+.selection-workbench .collector-conn .controls{gap:6px}
+.selection-workbench .collector-conn .btn.small{min-height:34px}
+.selection-workbench .collector-actions{align-items:center}
+.selection-workbench #collector-json,.selection-workbench #collector-csv{color:var(--muted)}
+.selection-workbench #collector-cancel{border-color:#d9a98c;color:var(--warning)}

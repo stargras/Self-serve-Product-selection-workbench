@@ -102,34 +102,28 @@ function sharedGate(
   partial: RuleEvaluation,
   product: RuleProduct,
   config: RuleConfig,
-): { rejected: FailedRule | null; excludeHit: boolean; highCommission: boolean } {
+): { rejected: FailedRule | null; excludeHit: boolean; highCommission: boolean; clue?: string } {
   const text = `${product.name} ${product.category}`;
   const excludeHitWords = matchWords(text, config.shared.excludeWords);
   if (excludeHitWords.length > 0) {
+    // v0.7：排除词只作履约风险线索，不硬淘汰（运营已选 clue）。
     return {
-      rejected: {
-        order: 1,
-        code: 'exclude',
-        label: '排除项（易碎/液体/异形）',
-        detail: `品名或类目命中排除词：${excludeHitWords.join('、')}`,
-      },
+      rejected: null,
       excludeHit: true,
       highCommission: false,
+      clue: `履约风险线索：品名或类目含「${excludeHitWords.join('、')}」，报价时确认包装与货损`,
     };
   }
 
   const counterfeit = matchWords(text, config.shared.counterfeitWords);
   const audience = matchWords(text, config.shared.audienceMismatchWords);
   if (counterfeit.length > 0 || audience.length > 0) {
+    // v0.7：仿品/客群不符只作线索，需人工核实合规与客群。
     return {
-      rejected: {
-        order: 2,
-        code: 'counterfeit',
-        label: '仿品/客群不符',
-        detail: `命中词表：${[...counterfeit, ...audience].join('、')}`,
-      },
+      rejected: null,
       excludeHit: false,
       highCommission: false,
+      clue: `合规/客群线索：命中「${[...counterfeit, ...audience].join('、')}」，需人工核实`,
     };
   }
   if (config.shared.counterfeitWords.length === 0 && config.shared.audienceMismatchWords.length === 0) {
@@ -145,20 +139,19 @@ function sharedGate(
         commission.unit === 'percent' ? '百分数' : '小数比例折算'
       }，来源 ${commission.source || '未标注'}）${high ? '，达高佣金标记线' : ''}`,
     });
+    // 佣金低于门槛只作线索，不硬淘汰（v0.7 运营选择：仅排除词保留硬淘汰）。
     if (commission.value < config.shared.commissionPass.value) {
       return {
-        rejected: {
-          order: 3,
-          code: 'commission',
-          label: '佣金门槛',
-          detail: `佣金 ${commission.value}% 低于 ${config.shared.commissionPass.value}% 门槛`,
-        },
+        rejected: null,
         excludeHit: false,
         highCommission: false,
+        clue: `佣金 ${commission.value}% 低于 ${config.shared.commissionPass.value}% 门槛，仅作线索，需人工核对利润`,
       };
     }
     return { rejected: null, excludeHit: false, highCommission: high };
   }
+  // 缺佣金：佣金门槛规则缺数据，无法判断；不填 0，不影响其他规则。
+  partial.pendingChecks.push('佣金门槛规则：缺数据，无法判断（补佣金比例后复核利润）。');
   return { rejected: null, excludeHit: false, highCommission: false };
 }
 
@@ -188,31 +181,17 @@ function reviewGate(
       value: `判定为家电（${product.appliance.matched.join('、') || '类目'}），好评线不放宽。`,
     });
     if (rate < config.shared.applianceReviewPass.value) {
+      // v0.7：家电好评低于线只作线索，不硬淘汰；门槛不放宽。
       return {
-        rejected: {
-          order: orderBase + 1,
-          code: 'applianceReview',
-          label: '家电好评率',
-          detail: `家电好评率 ${rate}% 低于 ${config.shared.applianceReviewPass.value}%`,
-        },
-        watchReason: null,
+        rejected: null,
+        watchReason: `家电好评率 ${rate}% 低于 ${config.shared.applianceReviewPass.value}%，仅作线索，需人工核实`,
       };
     }
     return { rejected: null, watchReason: null };
   }
-  if (rate < config.shared.reviewReject.value) {
-    return {
-      rejected: {
-        order: orderBase,
-        code: 'review',
-        label: '好评率',
-        detail: `好评率 ${rate}% 低于 ${config.shared.reviewReject.value}% 淘汰线`,
-      },
-      watchReason: null,
-    };
-  }
+  // 普通类目好评率只作提示，不改变分档（v0.7 运营选择）。
   if (rate < config.shared.reviewPass.value) {
-    return { rejected: null, watchReason: `好评率 ${rate}% 处于 85%~不足90% 观察档` };
+    return { rejected: null, watchReason: `好评率 ${rate}% 低于 ${config.shared.reviewPass.value}%，仅作提示，需人工核实` };
   }
   return { rejected: null, watchReason: null };
 }
@@ -226,81 +205,51 @@ function evaluatePotential(product: RuleProduct, config: RuleConfig): RuleEvalua
     return finalize(partial, product, 'potential', config, null, false, shared.excludeHit);
   }
   partial.highCommission = shared.highCommission;
+  const clues: string[] = shared.clue ? [shared.clue] : [];
+  if (product.isFlagship === true) clues.push('品牌旗舰店商品，需核实是否为大品牌主导，不直接作为测款对象');
+  if (product.isFlagship === null) partial.pendingChecks.push('是否品牌旗舰店未知，待核');
 
-  const todayMid = product.today?.range.mid ?? 0;
-  const yesterdayMid = product.yesterday?.range.mid ?? 0;
-  const { ratio, fromZero } = salesRatio(todayMid, yesterdayMid);
-  partial.evidence.push({
-    label: '今日/昨日销量',
-    value: `今日中值 ${todayMid} 件、昨日中值 ${yesterdayMid} 件${
-      fromZero ? '（昨日为 0，从零起量）' : ratio !== null ? `，倍数 ${ratio.toFixed(2)}` : ''
-    }`,
-  });
-
-  // 规则 4（进入门槛）：潜力股要求昨日 < 分界；不满足即淘汰，首因记为模式进入门槛，另给切换建议（不冒充观察通过）。
-  if (yesterdayMid >= config.boundary.yesterdaySplit.value) {
-    partial.verdict = 'reject';
-    partial.failedRule = {
-      order: 4,
-      code: 'modeEntry',
-      label: '潜力股进入条件 · 昨日销量',
-      detail: `昨日销量 ${yesterdayMid} ≥ 分界 ${config.boundary.yesterdaySplit.value}，不满足潜力股「昨日 < 分界」条件`,
-    };
-    partial.suggestSwitch = 'hit';
-    partial.pendingChecks.push(
-      `建议切换到「${RULE_MODE_LABELS.hit}」模式重新评估；切换只改模式并需重新确认，不会自动批准，也不代表本商品不适合经营。`,
-    );
-    return finalize(partial, product, 'potential', config, ratio, fromZero, shared.excludeHit);
+  const hasDaily = product.today !== null && product.yesterday !== null;
+  let ratio: number | null = null;
+  let fromZero = false;
+  if (!hasDaily) {
+    // 缺今日/昨日销量：不填 0、不用近 7 天销量替代；今昨相关规则（分界、今日下限、突增倍数）只标缺数据。
+    partial.missingFields.push('今日/昨日销量');
+    partial.pendingChecks.push('今日/昨日销量规则（昨日分界、今日下限、突增倍数）：缺数据，无法判断。');
+  } else {
+    const todayMid = product.today!.range.mid;
+    const yesterdayMid = product.yesterday!.range.mid;
+    ({ ratio, fromZero } = salesRatio(todayMid, yesterdayMid));
+    partial.evidence.push({
+      label: '今日/昨日销量',
+      value: `今日中值 ${todayMid} 件、昨日中值 ${yesterdayMid} 件${
+        fromZero ? '（昨日为 0，从零起量）' : ratio !== null ? `，倍数 ${ratio.toFixed(2)}` : ''
+      }`,
+    });
+    if (yesterdayMid >= config.boundary.yesterdaySplit.value) {
+      clues.push(`昨日销量 ${yesterdayMid} ≥ 分界 ${config.boundary.yesterdaySplit.value}，已较大，可考虑切换到「${RULE_MODE_LABELS.hit}」模式`);
+      partial.suggestSwitch = 'hit';
+    }
+    if (todayMid < config.potential.todayMin.value) {
+      clues.push(`今日 ${todayMid} 件低于下限 ${config.potential.todayMin.value}，疑似 0→少量噪声，需核实`);
+    }
+    if (fromZero) partial.fromZero = true;
+    if (!fromZero && ratio !== null && ratio < config.potential.surgeRatio.value) {
+      clues.push(`今/昨倍数 ${ratio.toFixed(2)} 低于 ${config.potential.surgeRatio.value} 倍，突增不足，需核实`);
+    }
   }
 
-  // 规则 5：今日下限，防 0→3 噪声；昨日 0 且今日达下限可从零起量。
-  if (todayMid < config.potential.todayMin.value) {
-    partial.verdict = 'reject';
-    partial.failedRule = {
-      order: 5,
-      code: 'todayMin',
-      label: '今日销量下限',
-      detail: `今日 ${todayMid} 件低于下限 ${config.potential.todayMin.value}，疑似 0→少量噪声`,
-    };
-    return finalize(partial, product, 'potential', config, ratio, fromZero, shared.excludeHit);
-  }
-  if (fromZero) partial.fromZero = true;
-
-  // 规则 6：突增倍数；从零起量视为满足，不输出 Infinity。
-  if (!fromZero && ratio !== null && ratio < config.potential.surgeRatio.value) {
-    partial.verdict = 'reject';
-    partial.failedRule = {
-      order: 6,
-      code: 'surge',
-      label: '突增倍数',
-      detail: `今/昨倍数 ${ratio.toFixed(2)} 低于 ${config.potential.surgeRatio.value} 倍`,
-    };
-    return finalize(partial, product, 'potential', config, ratio, fromZero, shared.excludeHit);
-  }
-
-  // 规则 7/8：好评率与家电。
+  // 规则 7/8：好评率（只提示）与家电好评。
   const review = reviewGate(partial, product, config, 7);
-  if (review.rejected) {
-    partial.verdict = 'reject';
-    partial.failedRule = review.rejected;
-    return finalize(partial, product, 'potential', config, ratio, fromZero, shared.excludeHit);
-  }
-  const watchReasons: string[] = [];
+  const watchReasons: string[] = [...clues];
   if (review.watchReason) watchReasons.push(review.watchReason);
 
-  // 规则 9：扎堆达人。
+  // 规则 9：扎堆达人。v0.7：只作线索，不硬淘汰。
   const influencer = product.influencerCount;
   if (influencer !== null) {
     partial.evidence.push({ label: '在售达人数', value: `${influencer} 人（来源 ${product.influencerSource || '未标注'}）` });
     if (influencer > config.potential.influencerMax.value) {
-      partial.verdict = 'reject';
-      partial.failedRule = {
-        order: 9,
-        code: 'influencer',
-        label: '扎堆达人',
-        detail: `在售达人 ${influencer} 超过 ${config.potential.influencerMax.value}，已扎堆`,
-      };
-      return finalize(partial, product, 'potential', config, ratio, fromZero, shared.excludeHit);
+      watchReasons.push(`在售达人 ${influencer} 超过 ${config.potential.influencerMax.value}，疑似扎堆，需核实`);
     }
   } else {
     partial.missingFields.push('在售达人数');
@@ -322,69 +271,43 @@ function evaluateHit(product: RuleProduct, config: RuleConfig): RuleEvaluation {
     return finalize(partial, product, 'hit', config, null, false, shared.excludeHit);
   }
   partial.highCommission = shared.highCommission;
+  const clues: string[] = shared.clue ? [shared.clue] : [];
+  if (product.isFlagship === true) clues.push('品牌旗舰店商品，需核实是否为大品牌主导，不直接作为跟款对象');
+  if (product.isFlagship === null) partial.pendingChecks.push('是否品牌旗舰店未知，待核');
 
-  const todayMid = product.today?.range.mid ?? 0;
-  const yesterdayMid = product.yesterday?.range.mid ?? 0;
-  const { ratio } = salesRatio(todayMid, yesterdayMid);
-  partial.evidence.push({
-    label: '今日/昨日销量',
-    value: `今日中值 ${todayMid} 件、昨日中值 ${yesterdayMid} 件${
-      ratio !== null ? `，今/昨比 ${ratio.toFixed(2)}` : ''
-    }`,
-  });
-
-  // 规则 4（进入门槛）：跟款要求昨日 ≥ 分界，否则按原文归潜力股；本模式判淘汰，首因为进入门槛，另给切换建议。
-  if (yesterdayMid < config.boundary.yesterdaySplit.value) {
-    partial.verdict = 'reject';
-    partial.failedRule = {
-      order: 4,
-      code: 'modeEntry',
-      label: '爆品跟款进入条件 · 昨日销量',
-      detail: `昨日销量 ${yesterdayMid} < 分界 ${config.boundary.yesterdaySplit.value}，不满足跟款「昨日 ≥ 分界」条件，按原文归潜力股`,
-    };
-    partial.suggestSwitch = 'potential';
-    partial.pendingChecks.push(
-      `建议切换到「${RULE_MODE_LABELS.potential}」模式重新评估；切换只改模式并需重新确认，不会自动批准。`,
-    );
-    return finalize(partial, product, 'hit', config, ratio, false, shared.excludeHit);
-  }
-
-  // 规则 5：回落线，<0.8 淘汰，0.8 通过。
-  if (ratio !== null && ratio < config.hit.pullbackRatio.value) {
-    partial.verdict = 'reject';
-    partial.failedRule = {
-      order: 5,
-      code: 'pullback',
-      label: '回落见顶',
-      detail: `今/昨比 ${ratio.toFixed(2)} 低于回落线 ${config.hit.pullbackRatio.value}，疑似见顶`,
-    };
-    return finalize(partial, product, 'hit', config, ratio, false, shared.excludeHit);
+  const hasDaily = product.today !== null && product.yesterday !== null;
+  let ratio: number | null = null;
+  const watchReasons: string[] = [...clues];
+  if (!hasDaily) {
+    partial.missingFields.push('今日/昨日销量');
+    partial.pendingChecks.push('今日/昨日销量规则（昨日分界、回落线）：缺数据，无法判断。');
+  } else {
+    const todayMid = product.today!.range.mid;
+    const yesterdayMid = product.yesterday!.range.mid;
+    ({ ratio } = salesRatio(todayMid, yesterdayMid));
+    partial.evidence.push({
+      label: '今日/昨日销量',
+      value: `今日中值 ${todayMid} 件、昨日中值 ${yesterdayMid} 件${ratio !== null ? `，今/昨比 ${ratio.toFixed(2)}` : ''}`,
+    });
+    if (yesterdayMid < config.boundary.yesterdaySplit.value) {
+      watchReasons.push(`昨日销量 ${yesterdayMid} < 分界 ${config.boundary.yesterdaySplit.value}，按原文更接近潜力股，可考虑切换`);
+      partial.suggestSwitch = 'potential';
+    }
+    if (ratio !== null && ratio < config.hit.pullbackRatio.value) {
+      watchReasons.push(`今/昨比 ${ratio.toFixed(2)} 低于回落线 ${config.hit.pullbackRatio.value}，疑似见顶，需核实`);
+    }
   }
 
   const review = reviewGate(partial, product, config, 6);
-  if (review.rejected) {
-    partial.verdict = 'reject';
-    partial.failedRule = review.rejected;
-    return finalize(partial, product, 'hit', config, ratio, false, shared.excludeHit);
-  }
-  const watchReasons: string[] = [];
   if (review.watchReason) watchReasons.push(review.watchReason);
 
-  // 规则 7：竞争达人分档。
+  // 规则 7：竞争达人分档。v0.7：超过观察线只作线索，不硬淘汰。
   const influencer = product.influencerCount;
   if (influencer !== null) {
     partial.evidence.push({ label: '在售达人数', value: `${influencer} 人（来源 ${product.influencerSource || '未标注'}）` });
     if (influencer > config.hit.influencerWatch.value) {
-      partial.verdict = 'reject';
-      partial.failedRule = {
-        order: 7,
-        code: 'influencer',
-        label: '竞争达人',
-        detail: `在售达人 ${influencer} 超过 ${config.hit.influencerWatch.value}，竞争过热`,
-      };
-      return finalize(partial, product, 'hit', config, ratio, false, shared.excludeHit);
-    }
-    if (influencer > config.hit.influencerNormal.value) {
+      watchReasons.push(`在售达人 ${influencer} 超过 ${config.hit.influencerWatch.value}，竞争偏热，需核实`);
+    } else if (influencer > config.hit.influencerNormal.value) {
       watchReasons.push(`在售达人 ${influencer} 处于 11–30 观察档，需找差异化切口`);
     }
   } else {
@@ -403,21 +326,7 @@ export function evaluateProduct(
   mode: RuleMode,
   config: RuleConfig,
 ): RuleEvaluation {
-  // 数据可用性闸门（附件 3.2）：缺佣金或缺今昨销量 → 数据不可用，不进淘汰/候选。
-  const missingFields: string[] = [];
-  const pendingChecks: string[] = [];
-  if (!product.commission) {
-    missingFields.push('佣金比例');
-    pendingChecks.push('补佣金比例（百应选品广场），缺佣金不参与利润门槛判定。');
-  }
-  const hasTodayYesterday = product.today !== null && product.yesterday !== null;
-  if (!hasTodayYesterday) {
-    missingFields.push('今日/昨日销量');
-    pendingChecks.push(caliberNoteOf(product).replace('。', '') + '，请补近24小时/前24小时或日历今昨数据。');
-  }
-  if (missingFields.length > 0) {
-    return unavailable(product, mode, config, missingFields, pendingChecks);
-  }
+  // 不再因缺佣金或缺今昨销量整体判「数据不可用」：只有依赖这些字段的规则标「缺数据，无法判断」，其余规则照常评估。
   return mode === 'potential' ? evaluatePotential(product, config) : evaluateHit(product, config);
 }
 

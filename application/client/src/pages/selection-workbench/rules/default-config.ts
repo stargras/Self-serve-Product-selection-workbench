@@ -22,35 +22,35 @@ export function createDefaultConfig(): RuleConfig {
       yesterdaySplit: meta(
         1000,
         RULE_STATUS.placeholder,
-        '昨日销量 1000 作为潜力股/爆品跟款分界，占位待运营确认（附件 0、8.1）。',
+        '昨日销量 1000 作为潜力股/爆品跟款分界，占位待运营确认（v0.7 §7.1：占位，不作淘汰线）。',
       ),
     },
     shared: {
       commissionPass: meta(
         30,
-        RULE_STATUS.confirmed,
-        '佣金 ≥30% 通过（对应 ROI 约 3.0），运营已确认。',
+        RULE_STATUS.placeholder,
+        '佣金 ≥30% 通过（对应 ROI 约 3.0），口述，未经统一确认。',
       ),
       commissionStrong: meta(
         50,
-        RULE_STATUS.confirmed,
-        '佣金 ≥50% 仅作高佣金/强推标记，不覆盖淘汰或观察，运营已确认。',
+        RULE_STATUS.placeholder,
+        '佣金 ≥50% 仅作高佣金/强推标记，不覆盖观察，待确认。',
       ),
-      reviewPass: meta(90, RULE_STATUS.confirmed, '普通类目好评率 ≥90% 通过，运营已确认。'),
+      reviewPass: meta(90, RULE_STATUS.placeholder, '普通类目好评率 ≥90% 通过，口述，未经统一确认。'),
       reviewWatch: meta(
         85,
-        RULE_STATUS.confirmed,
-        '普通类目好评率 85% 至不足 90% 进观察，运营已确认。',
+        RULE_STATUS.placeholder,
+        '普通类目好评率 85% 至不足 90% 进观察，口述，未经统一确认。',
       ),
       reviewReject: meta(
         85,
-        RULE_STATUS.confirmed,
-        '普通类目好评率低于 85% 淘汰，运营已确认。',
+        RULE_STATUS.placeholder,
+        '普通类目好评率低于 85% 淘汰，口述，未经统一确认。',
       ),
       applianceReviewPass: meta(
         90,
-        RULE_STATUS.confirmed,
-        '家电好评率不放宽，低于 90% 淘汰，运营已确认。',
+        RULE_STATUS.placeholder,
+        '家电好评率不放宽，低于 90% 淘汰，口述，未经统一确认。',
       ),
       excludeWords: [
         '玻璃',

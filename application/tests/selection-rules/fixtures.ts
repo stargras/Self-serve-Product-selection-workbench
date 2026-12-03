@@ -53,6 +53,8 @@ export function makeProduct(overrides: ProductOverrides = {}): RuleProduct {
     positiveRate: reviewRaw === null ? null : parsePercent(reviewRaw, '百应CSV')!,
     influencerCount: influencer,
     influencerSource: '百应CSV',
+    isFlagship: false,
+    flagshipSource: '',
     today: todayMid === null ? null : sales(todayMid),
     yesterday: yesterdayMid === null ? null : sales(yesterdayMid),
     series3to7: rest.series3to7 ?? null,
