@@ -166,6 +166,48 @@ export function metricValue(
   return null;
 }
 
+/** Only imported category values may become homepage filters. */
+export function datasetCategories(rows: readonly any[]): string[] {
+  return unique(rows.map((row) => text(row?.category))).sort((a, b) =>
+    a.localeCompare(b, 'zh-CN'),
+  );
+}
+
+/** A price alone is not evidence that a sales window was collected. */
+export function availableMetricWindows(rows: readonly any[]): MetricWindow[] {
+  return WINDOW_OPTIONS.filter(({ value }) =>
+    rows.some((row) =>
+      RANK_OPTIONS.some(({ value: criterion }) =>
+        criterion !== 'price' && metricValue(row, criterion, value) !== null,
+      ),
+    ),
+  ).map(({ value }) => value);
+}
+
+/** A new batch can invalidate a category, but never silently widen a price range. */
+export function conditionsForImportedData(
+  current: Conditions,
+  rows: readonly any[],
+  windowChosenByUser: boolean,
+): { conditions: Conditions; notes: string[]; windows: MetricWindow[] } {
+  const conditions = { ...current }, notes: string[] = [];
+  const categories = datasetCategories(rows);
+  if (conditions.category && !categories.includes(text(conditions.category))) {
+    notes.push(`新数据不含“${conditions.category}”，已切换为本批全部类目。`);
+    conditions.category = '';
+  }
+  const windows = availableMetricWindows(rows);
+  if (!windows.includes(conditions.window)) {
+    if (!windowChosenByUser && windows.length) {
+      conditions.window = windows.includes('week') ? 'week' : windows[0];
+      notes.push(`已采用本批实际提供的${windowLabel(conditions.window)}数据。`);
+    } else {
+      notes.push(`本批未提供${windowLabel(conditions.window)}排行数据，相关指标显示待核。`);
+    }
+  }
+  return { conditions, notes, windows };
+}
+
 const numberText = (value: number): string =>
   new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 4 }).format(value);
 export function formatMetric(

@@ -1,25 +1,21 @@
 import { completeCollectorCsv } from './collector-csv.ts';
+import { automaticCollectionRange, categoryChoices, categoryGroups, collectionScopeNote, fillMissingCollectionCategory, type CollectionSource } from './collector-presentation.ts';
 import {
   COLLECTOR_DEFAULT_ENDPOINT,
   COLLECTOR_HEADER_CLIENT,
   COLLECTOR_MAX_DETAIL,
-  COLLECTOR_MAX_PAGE,
-  COLLECTOR_MIN_PAGE,
-  COLLECTOR_POTENTIAL_START_PAGE,
+  WINDOW_LABELS,
   JOB_TIMEOUT_MS,
   PAIR_POLL_INTERVAL_MS,
   PAIR_POLL_TIMEOUT_MS,
   POLL_INTERVAL_MS,
   REQUEST_TIMEOUT_MS,
   clampDetailLimit,
-  clampPage,
   isPairPollStatus,
   isCollectorPlatform,
   isCollectorWindow,
   parseEndpoint,
   randomPairState,
-  serviceSupportsStartPage,
-  validatePageRange,
   validatePairMessage,
   type CategoriesResponse,
   type CollectorPlatform,
@@ -44,14 +40,10 @@ interface CollectorElements {
   connect: HTMLButtonElement;
   connection: HTMLElement;
   account: HTMLSelectElement;
+  categoryGroup: HTMLSelectElement;
   search: HTMLInputElement;
   category: HTMLSelectElement;
   keyword: HTMLInputElement;
-  pageStart: HTMLInputElement;
-  pageEnd: HTMLInputElement;
-  quickPotential: HTMLButtonElement;
-  quickFull: HTMLButtonElement;
-  pageNote: HTMLElement;
   windowChecks: NodeListOf<HTMLInputElement>;
   enrich: HTMLInputElement;
   compare: HTMLInputElement;
@@ -64,7 +56,6 @@ interface CollectorElements {
   categoryEmpty: HTMLElement;
   categoryError: HTMLElement;
   windowError: HTMLElement;
-  pageError: HTMLElement;
   detailError: HTMLElement;
   enterpriseLoad: HTMLButtonElement;
 }
@@ -140,14 +131,10 @@ export function initCollector(): () => void {
     connect: requireElement<HTMLButtonElement>('collector-connect'),
     connection: requireElement<HTMLElement>('collector-connection'),
     account: requireElement<HTMLSelectElement>('collector-account'),
+    categoryGroup: requireElement<HTMLSelectElement>('collector-category-group'),
     search: requireElement<HTMLInputElement>('collector-search'),
     category: requireElement<HTMLSelectElement>('collector-category'),
     keyword: requireElement<HTMLInputElement>('collector-keyword'),
-    pageStart: requireElement<HTMLInputElement>('collector-page-start'),
-    pageEnd: requireElement<HTMLInputElement>('collector-page-end'),
-    quickPotential: requireElement<HTMLButtonElement>('collector-quick-potential'),
-    quickFull: requireElement<HTMLButtonElement>('collector-quick-full'),
-    pageNote: requireElement<HTMLElement>('collector-page-note'),
     windowChecks: document.querySelectorAll<HTMLInputElement>('input[name="collector-window"]'),
     enrich: requireElement<HTMLInputElement>('collector-enrich'),
     compare: requireElement<HTMLInputElement>('collector-compare'),
@@ -160,7 +147,6 @@ export function initCollector(): () => void {
     categoryEmpty: requireElement<HTMLElement>('collector-category-empty'),
     categoryError: requireElement<HTMLElement>('collector-category-error'),
     windowError: requireElement<HTMLElement>('collector-window-error'),
-    pageError: requireElement<HTMLElement>('collector-page-error'),
     detailError: requireElement<HTMLElement>('collector-detail-error'),
     enterpriseLoad: requireElement<HTMLButtonElement>('enterprise-load'),
   };
@@ -187,8 +173,6 @@ export function initCollector(): () => void {
   let pairPollTimer: number | null = null;
   let pairListener: ((event: MessageEvent) => void) | null = null;
   let pairOpenedWindow: Window | null = null;
-  // 运行时保存所连服务的 health 能力；旧服务无 capabilities 时起始页>1 被拦截。
-  let serverHealth: HealthResponse | null = null;
 
   const setStatus = (target: HTMLElement, message: string, isError = false): void => {
     target.textContent = message;
@@ -283,13 +267,16 @@ export function initCollector(): () => void {
     controller?.abort();
     clearPairing();
     if (!preservePair) paired = null;
-    serverHealth = null;
     unregister?.();
     unregister = null;
     connection = null;
     el.start.disabled = true;
     el.account.disabled = true;
+    el.categoryGroup.disabled = true;
     el.category.disabled = true;
+    el.categoryGroup.value = '';
+    el.category.value = '';
+    categories = [];
   }
 
   function removeConnection(): void {
@@ -298,24 +285,13 @@ export function initCollector(): () => void {
   }
 
   function renderCategories(): void {
-    const previous = el.category.value;
-    const query = el.search.value.trim();
-    const filtered = categories.filter((item) => item.label.includes(query));
-    const shown = filtered.slice(0, 250);
-    const retained = categories.find((item) => item.key === previous);
-    if (retained && !shown.includes(retained)) shown.unshift(retained);
+    const { choices, selected } = categoryChoices(categories, el.categoryGroup.value, el.search.value, el.category.value);
     el.category.replaceChildren(
-      new Option(
-        filtered.length > 250
-          ? '请输入关键词缩小范围（当前显示前 250 类）'
-          : '请选择采集类目',
-        '',
-      ),
-      ...shown.map((item) => new Option(item.label, item.key)),
+      new Option(!el.categoryGroup.value && !el.search.value.trim() ? '请先选一级类目或输入关键词' : '请选择商品类目', ''),
+      ...choices.map((item) => new Option(item.label, item.key)),
     );
-    if (retained) el.category.value = retained.key;
-    const hasQuery: boolean = el.search.value.trim().length > 0;
-    el.categoryEmpty.hidden = !(hasQuery && filtered.length === 0);
+    el.category.value = selected;
+    el.categoryEmpty.hidden = !((el.search.value.trim() || el.categoryGroup.value) && choices.length === 0);
   }
 
   async function connect(options: { fromPairing?: boolean } = {}): Promise<void> {
@@ -326,7 +302,6 @@ export function initCollector(): () => void {
       const profile = currentProfile();
       const health = await request<HealthResponse>(profile, '/api/health');
       if (run !== connectRun) return;
-      serverHealth = health;
       if (health.version !== 1 || health.platform !== profile.platform) {
         const actual = health.platform || '未知系统';
         const expected = profile.platform === 'mac' ? 'Mac' : 'Windows';
@@ -354,7 +329,11 @@ export function initCollector(): () => void {
         ),
       );
       el.account.disabled = !health.accounts.length;
+      el.categoryGroup.replaceChildren(new Option('请选择一级类目，或搜索全部类目', ''), ...categoryGroups(categories).map(group => new Option(group.label, group.key)));
+      el.categoryGroup.value = '';
+      el.categoryGroup.disabled = false;
       el.category.disabled = false;
+      el.category.value = '';
       renderCategories();
       const notices = health.accounts.flatMap((account) => account.notices ?? []);
       setStatus(
@@ -367,7 +346,7 @@ export function initCollector(): () => void {
         el.progress,
         notices.length
           ? notices.join(' ')
-          : '服务已就绪。请选择采集类目，再采集并载入工作台。',
+          : '服务已就绪。请选择商品类目，再采集并载入工作台。',
       );
       unregister = window.WorkbenchData?.register({
         version: 1,
@@ -375,9 +354,6 @@ export function initCollector(): () => void {
       }) as () => void;
       el.start.disabled = !health.accounts.length;
       setStatus(el.pairNote, paired ? '已配对并连接本机服务，口令仅保存在本页内存。' : '已使用手动口令连接本机服务。');
-      setStatus(el.pageNote, serviceSupportsStartPage(health, COLLECTOR_POTENTIAL_START_PAGE)
-        ? `服务支持第 ${COLLECTOR_MIN_PAGE}–${COLLECTOR_MAX_PAGE} 页范围采集；当前按所填范围取数，不代表全榜。`
-        : '当前服务仅支持从第 1 页开始采集；使用其他起始页需升级本机服务。');
     } catch (error) {
       if (run === connectRun) {
         setStatus(el.connection, error instanceof Error ? error.message : '连接失败。', true);
@@ -580,41 +556,21 @@ export function initCollector(): () => void {
     schedulePairPoll(run);
   }
 
-  function applyQuickRange(start: number, end: number): void {
-    el.pageStart.value = String(clampPage(start));
-    el.pageEnd.value = String(clampPage(end));
-    setStatus(
-      el.pageNote,
-      `已填入第 ${start}–${end} 页，仅设置范围，不会自动开始采集；请确认后手动点击「采集并载入工作台」。`,
-    );
-  }
-
   function readOptions(): JobOptions {
     const category = el.category.value;
     const windows = [...el.windowChecks]
       .filter((checkbox) => checkbox.checked)
       .map((checkbox) => checkbox.value)
       .filter(isCollectorWindow);
-    if (!category) throw new Error('请选择一个采集类目。');
+    if (!category || !categories.some(item => item.key === category)) throw new Error('请明确选择一个有效的商品类目。');
     if (!windows.length) throw new Error('请至少选择一个统计窗口。');
-    const startPage = clampPage(Number(el.pageStart.value));
-    const endPage = clampPage(Number(el.pageEnd.value));
-    const range = validatePageRange(startPage, endPage);
-    if (!range.ok) throw new Error(range.error || '页码范围无效。');
-    if (startPage > COLLECTOR_MIN_PAGE && !serviceSupportsStartPage(serverHealth, startPage)) {
-      throw new Error(
-        `当前连接的本机采集服务不支持起始页 ${startPage}（第 ${COLLECTOR_POTENTIAL_START_PAGE}–${COLLECTOR_MAX_PAGE} 页潜力股范围）。请在原电脑安装分页升级包并重启服务后再使用；已保留第 1 页起的原取数路径，不会伪装成已采到该范围。`,
-      );
-    }
     const detailLimit = clampDetailLimit(Number(el.detailLimit.value));
     if (detailLimit > COLLECTOR_MAX_DETAIL) throw new Error(`详情补采最多 ${COLLECTOR_MAX_DETAIL} 个商品。`);
     return {
       accountId: el.account.value,
       categoryKeys: [category],
       windows,
-      // v1 合同：起始页为 1 时下发页数 = 结束页；起始页能力预留 startPage，未升级不下发。
-      maxPages: endPage - startPage + 1,
-      ...(startPage > COLLECTOR_MIN_PAGE ? { startPage } : {}),
+      ...automaticCollectionRange(),
       keyword: el.keyword.value.trim(),
       enrich: el.enrich.checked,
       compare: el.compare.checked,
@@ -635,7 +591,6 @@ export function initCollector(): () => void {
     const pairs: Array<[HTMLElement, HTMLElement]> = [
       [el.categoryError, el.category],
       [el.windowError, el.windowChecks[0]],
-      [el.pageError, el.pageStart],
       [el.detailError, el.detailLimit],
     ];
     for (const [errorEl, control] of pairs) {
@@ -663,18 +618,11 @@ export function initCollector(): () => void {
     control: HTMLElement | null,
   ): PreflightFail => ({ ok: false, message, errorEl, control });
 
-  // 统一前置校验：连接 → 原生数字/required → 类目/窗口/页码范围/起始页能力/补采上限。
+  // 统一前置校验：连接 → 商品类目/窗口/补采上限；采集范围由内部默认控制。
   // 任一步失败都返回具体中文原因与应聚焦字段，不发起 POST、不覆盖工作台数据。
   function validateCollectInputs(): PreflightResult {
     if (!connection) {
       return preflightFail('请先连接采集服务并确认店铺授权就绪，再开始采集。', null, null);
-    }
-    if (!el.pageStart.checkValidity() || !el.pageEnd.checkValidity()) {
-      return preflightFail(
-        `榜单页码需为第 ${COLLECTOR_MIN_PAGE}–${COLLECTOR_MAX_PAGE} 页的整数，请修正起始页与结束页。`,
-        el.pageError,
-        el.pageStart,
-      );
     }
     if (!el.detailLimit.checkValidity()) {
       return preflightFail('最多补采商品数需为 0–200 的整数。', el.detailError, el.detailLimit);
@@ -684,9 +632,9 @@ export function initCollector(): () => void {
       options = readOptions();
     } catch (error) {
       const message: string = error instanceof Error ? error.message : '采集条件无效，请检查后重试。';
-      if (!el.category.value) {
+      if (!el.category.value || message.includes('商品类目')) {
         return preflightFail(
-          '请在‘采集类目’下拉框中选择一个类目；输入搜索词后仍需选择。',
+          '请在“商品类目”中明确选择一个类目；输入搜索词后仍需选择。',
           el.categoryError,
           el.category,
         );
@@ -699,9 +647,6 @@ export function initCollector(): () => void {
       }
       if (message.includes('详情') || message.includes('补采')) {
         return preflightFail(message, el.detailError, el.detailLimit);
-      }
-      if (message.includes('页')) {
-        return preflightFail(message, el.pageError, el.pageStart);
       }
       return preflightFail(message, null, null);
     }
@@ -724,7 +669,7 @@ export function initCollector(): () => void {
     signal,
   }: {
     signal?: AbortSignal;
-  }): Promise<{ name: string; csv: string }> {
+  }): Promise<{ name: string; csv: string; collection: CollectionSource }> {
     if (!connection) throw new Error('请先连接采集服务。');
     if (controller) throw new Error('已有采集任务正在运行。');
     const preflight = validateCollectInputs();
@@ -734,6 +679,7 @@ export function initCollector(): () => void {
     }
     const profile = connection;
     const selected = preflight.options;
+    const selectedCategory = categories.find(item => item.key === selected.categoryKeys[0])!;
     const local = new AbortController();
     controller = local;
     const combined = signal ? combineSignal(signal, local.signal) : local.signal;
@@ -764,10 +710,10 @@ export function initCollector(): () => void {
         const progressText =
           progress.phase === 'details'
             ? `补采详情 ${progress.detailIndex ?? 0}/${progress.detailTotal ?? 0} · ${progress.name ?? ''}`
-            : `${progress.category ?? ''} · ${progress.window ?? ''} · 第 ${progress.page ?? 0} 页`;
+            : `${progress.category ?? selectedCategory.label} · ${isCollectorWindow(progress.window ?? '') ? WINDOW_LABELS[progress.window as keyof typeof WINDOW_LABELS] : '正在读取榜单'}`;
         setStatus(
           el.progress,
-          `${progressText} · 已采 ${progress.products ?? 0} 款 · ${progress.requests ?? 0} 次请求`,
+          `${progressText} · 已采 ${progress.products ?? 0} 款`,
         );
         if (state.state === 'completed') {
           const result = await request<CollectorResult>(
@@ -779,24 +725,31 @@ export function initCollector(): () => void {
           if (!result.products?.length) {
             throw new Error('本轮采集没有可用商品，已保留工作台原数据。');
           }
-          result.csv = completeCollectorCsv(result);
+          if (result.metadata?.complete === false) throw new Error('本轮结果未完整完成，已保留工作台原数据。');
+          result.csv = fillMissingCollectionCategory(completeCollectorCsv(result), selectedCategory.label);
           latest = result;
           el.csv.disabled = false;
           el.json.disabled = false;
-          const rangeNote = summarizePageRange(result.metadata?.reports);
-          const bounded = result.metadata?.bounded
-            ? '存在范围截断（重复/空页或到达请求末页），不等于全榜完成。'
-            : '请求范围内榜单已自然穷尽。';
+          const scopeNote = collectionScopeNote(result.metadata);
           const warnings = result.metadata?.warnings ?? [];
           setStatus(
             el.progress,
-            `已采集 ${result.products.length} 款。${rangeNote}${bounded}${
+            `已采集 ${result.products.length} 款。${scopeNote}${
               warnings.length ? ` ${warnings.length} 项提示：${warnings.slice(0, 2).join(' ')}` : ''
             } 7 天指标按区间保留，估计成交均价不作为精确客单价筛选。`,
           );
           return {
-            name: `${result.name}${result.metadata?.bounded ? '（限定页数）' : ''}`,
+            name: `${result.name}${result.metadata?.bounded ? '（部分范围）' : ''}`,
             csv: result.csv,
+            collection: {
+              source: 'compass',
+              categoryKey: selectedCategory.key,
+              categoryLabel: selectedCategory.label,
+              windows: [...selected.windows],
+              date: typeof result.metadata?.date === 'string' ? result.metadata.date : '',
+              finishedAt: typeof result.metadata?.finishedAt === 'string' ? result.metadata.finishedAt : '',
+              scopeNote,
+            },
           };
         }
         if (state.state === 'failed' || state.state === 'cancelled') {
@@ -867,6 +820,7 @@ export function initCollector(): () => void {
   };
   const onEndpointOrTokenChange = (): void => removeConnection();
   const onSearchInput = (): void => renderCategories();
+  const onCategoryGroupChange = (): void => { el.category.value = ''; renderCategories(); };
   const onConnectClick = (): void => {
     void connect();
   };
@@ -903,9 +857,6 @@ export function initCollector(): () => void {
     el.enterpriseLoad.click();
   };
   const onCancelClick = (): void => controller?.abort();
-  const onQuickPotential = (): void =>
-    applyQuickRange(COLLECTOR_POTENTIAL_START_PAGE, COLLECTOR_MAX_PAGE);
-  const onQuickFull = (): void => applyQuickRange(COLLECTOR_MIN_PAGE, COLLECTOR_MAX_PAGE);
   const onJsonClick = (): void => download('json');
   const onCsvClick = (): void => download('csv');
 
@@ -913,14 +864,13 @@ export function initCollector(): () => void {
   el.endpoint.addEventListener('input', onEndpointOrTokenChange);
   el.token.addEventListener('input', onEndpointOrTokenChange);
   el.search.addEventListener('input', onSearchInput);
+  el.categoryGroup.addEventListener('change', onCategoryGroupChange);
   el.connect.addEventListener('click', onConnectClick);
   el.pair.addEventListener('click', onPairClick);
   el.cancelPair.addEventListener('click', onCancelPairClick);
   el.openAuth.addEventListener('click', onOpenAuthClick);
   el.form.addEventListener('submit', onFormSubmit);
   el.cancel.addEventListener('click', onCancelClick);
-  el.quickPotential.addEventListener('click', onQuickPotential);
-  el.quickFull.addEventListener('click', onQuickFull);
   el.json.addEventListener('click', onJsonClick);
   el.csv.addEventListener('click', onCsvClick);
 
@@ -932,14 +882,13 @@ export function initCollector(): () => void {
     el.endpoint.removeEventListener('input', onEndpointOrTokenChange);
     el.token.removeEventListener('input', onEndpointOrTokenChange);
     el.search.removeEventListener('input', onSearchInput);
+    el.categoryGroup.removeEventListener('change', onCategoryGroupChange);
     el.connect.removeEventListener('click', onConnectClick);
     el.pair.removeEventListener('click', onPairClick);
     el.cancelPair.removeEventListener('click', onCancelPairClick);
     el.openAuth.removeEventListener('click', onOpenAuthClick);
     el.form.removeEventListener('submit', onFormSubmit);
     el.cancel.removeEventListener('click', onCancelClick);
-    el.quickPotential.removeEventListener('click', onQuickPotential);
-    el.quickFull.removeEventListener('click', onQuickFull);
     el.json.removeEventListener('click', onJsonClick);
     el.csv.removeEventListener('click', onCsvClick);
   };

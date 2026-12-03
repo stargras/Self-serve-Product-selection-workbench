@@ -11,6 +11,9 @@ const APP_ID = 'app_17jrh3sqy5f';
 const BRANCH = 'sprint/default';
 const BASE = 'd11f061512c8d692d789ee6c57787f55a7001787';
 const BASE_TREE = '96d82e1932a58cbf688bcb8036f1e92e9de173d7';
+const CURRENT_SCHEMA = 5;
+const CURRENT_BASE = '01d4e4b8ff72f129be494def8990477b2314b118';
+const CURRENT_BASE_TREE = 'c56ed2d43f8848ba9650f67041e49fdfc9271d43';
 const PUBLISHED_BASELINES = [
   { sha: '23239a0a6d2e83db0082d8c87e56aacb00bb4a20', tree: 'c91c56d021afdedba1581a8d0c10b6467fffd5a1' },
   { sha: BASE, tree: BASE_TREE },
@@ -21,10 +24,16 @@ const REVIEWED_EDITOR_CHANGES = [
   { platform_path: 'package-lock.json', published_blob: 'aafd84fa2e88f0d476e6e0c91d808ba7d486dd90', source_blob: '885d0cb27b8982cabd9d1a47ce89088529faba33' },
   { platform_path: 'package.json', published_blob: '2e12c963b8f3beb5503be39acf8c8d8e5dacda97', source_blob: '88abd8bf096ef854f9d96ff4daf7a8a447365dc4' },
 ];
+function schemaPolicy(schema) {
+  if (schema === 4) return { baseSha: BASE, baseTree: BASE_TREE, publishedBaselines: PUBLISHED_BASELINES, reviewedEditorChanges: REVIEWED_EDITOR_CHANGES };
+  if (schema === CURRENT_SCHEMA) return { baseSha: CURRENT_BASE, baseTree: CURRENT_BASE_TREE, publishedBaselines: [{ sha: CURRENT_BASE, tree: CURRENT_BASE_TREE }], reviewedEditorChanges: [] };
+  return null;
+}
 // Replaced with the final manifest's SHA-256 only after the source and checks are frozen.
 const MANIFEST_SHA256 = '__MANIFEST_SHA256__';
 const MINIMUM_TESTS = 143;
 const REASON = '发布今日选品推荐工作台：排行推荐、小盘细筛与单品报告';
+const CURRENT_REASON = '修复采集入口、类目选择与推荐大盘自动载入';
 // Git stores this harmless alias, not the actual URL returned by credential-init.
 const REMOTE_ALIAS = 'https://miaoda.invalid/selection-deploy-origin.git';
 
@@ -127,7 +136,7 @@ function help() {
   return `选品工作台定向部署（应用 ${APP_ID}）\n\n` +
     '用法：node deploy-selection.cjs [--prepare-only] [--resume <运行目录>]\n\n' +
     '默认：核对妙搭开发分支为已审核基准（或同内容的合并提交），新建隔离副本，迁移清单内文件，\n' +
-    `安装锁定依赖（不执行安装脚本）、类型检查、运行清单要求的至少${MINIMUM_TESTS}项测试、构建、提交并推送 sprint/default，\n` +
+    '安装锁定依赖（不执行安装脚本）、类型检查、运行清单规定数量的全部测试、构建、提交并推送 sprint/default，\n' +
     '随后创建一次发布，核对同一 release_id 的 finished 和 commit_id。\n' +
     '--prepare-only：只拉取和应用已审核补丁，不安装依赖、不提交、不推送、不发版。\n' +
     '--resume：从已保存现场继续；已有 release_id 时只查询同一发布。\n' +
@@ -136,7 +145,7 @@ function help() {
     '校验失败、远端并发修改或审批等待都会保留现场并停止。\n' +
     '不会修改用户已有仓库，不会推送 main，不会强推，不会代替审批负责人审批。\n' +
     '需要已登录且可访问目标应用的 lark-cli、Git、npm 和 Node >=22.18。\n' +
-    `发布理由：${REASON}\n`;
+    `新包发布理由：${CURRENT_REASON}\n历史 schema 4 包保留理由：${REASON}\n`;
 }
 function allowedBusinessPath(value) {
   return typeof value === 'string' && !value.split('/').some(part => !part || part === '.' || part === '..' || part.startsWith('.')) &&
@@ -151,8 +160,9 @@ function loadBundle(dir, expectedManifestHash = MANIFEST_SHA256) {
   const rawManifest = fs.readFileSync(path.join(dir, 'manifest.json'));
   if (!/^[a-f0-9]{64}$/.test(expectedManifestHash) || hash(rawManifest) !== expectedManifestHash) throw new Stop('部署清单尚未冻结或指纹不匹配，不能执行。');
   const manifest = JSON.parse(rawManifest.toString('utf8'));
-  if (manifest.schema !== 4 || manifest.appId !== APP_ID || manifest.baseSha !== BASE || manifest.baseTree !== BASE_TREE) throw new Stop('部署包应用或妙搭基准不匹配；请使用新版部署包和新的运行目录。');
-  if (!sameRecords(manifest.publishedBaselines, PUBLISHED_BASELINES, ['sha', 'tree'], 'sha') || !sameRecords(manifest.reviewedEditorChanges, REVIEWED_EDITOR_CHANGES, ['platform_path', 'published_blob', 'source_blob'], 'platform_path')) throw new Stop('已审核发布基线或编辑器变更指纹不匹配。');
+  const policy = schemaPolicy(manifest.schema);
+  if (!policy || manifest.appId !== APP_ID || manifest.baseSha !== policy.baseSha || manifest.baseTree !== policy.baseTree) throw new Stop('部署包应用或妙搭基准不匹配；请使用新版部署包和新的运行目录。');
+  if (!sameRecords(manifest.publishedBaselines, policy.publishedBaselines, ['sha', 'tree'], 'sha') || !sameRecords(manifest.reviewedEditorChanges, policy.reviewedEditorChanges, ['platform_path', 'published_blob', 'source_blob'], 'platform_path')) throw new Stop('已审核发布基线或编辑器变更指纹不匹配。');
   if (!/^[a-f0-9]{40}$/.test(manifest.githubHeadSha ?? '') || !/^[a-f0-9]{64}$/.test(manifest.patchSha256 ?? '') || !/^[a-zA-Z0-9][a-zA-Z0-9_.-]*\.patch$/.test(manifest.patchFile ?? '')) throw new Stop('部署清单包含非法提交或补丁标识。');
   if (!Number.isInteger(manifest.minimumTests) || manifest.minimumTests < MINIMUM_TESTS || manifest.minimumTests > 10000) throw new Stop('部署清单的测试门槛无效。');
   const files = manifest.files;
@@ -203,6 +213,7 @@ class Deployment {
     this.bundle = bundle; this.options = options;
     this.paths = bundle.files.map(f => f.platform_path).sort();
     this.baseSha = bundle.manifest.baseSha;
+    this.reason = bundle.manifest.schema === CURRENT_SCHEMA ? CURRENT_REASON : REASON;
     this.runCommand = deps.runCommand ?? runProcess;
     this.sleep = deps.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)));
     this.now = deps.now ?? (() => Date.now());
@@ -310,9 +321,13 @@ class Deployment {
       }
     }
     const previous = this.bundle.manifest.publishedBaselines.find(baseline => baseline.sha !== this.baseSha);
-    const changed = (await this.git(['diff', '--no-renames', '--name-only', '-z', previous.sha, this.baseSha], '核对完整已审核编辑器变更范围')).split('\0').filter(Boolean).sort();
-    const expected = this.bundle.manifest.reviewedEditorChanges.map(change => change.platform_path).sort();
-    if (JSON.stringify(changed) !== JSON.stringify(expected)) throw new Stop('两份已审核基线之间存在清单以外的编辑器差异。');
+    if (previous) {
+      const changed = (await this.git(['diff', '--no-renames', '--name-only', '-z', previous.sha, this.baseSha], '核对完整已审核编辑器变更范围')).split('\0').filter(Boolean).sort();
+      const expected = this.bundle.manifest.reviewedEditorChanges.map(change => change.platform_path).sort();
+      if (JSON.stringify(changed) !== JSON.stringify(expected)) throw new Stop('两份已审核基线之间存在清单以外的编辑器差异。');
+    } else if (this.bundle.manifest.publishedBaselines.length !== 1 || this.bundle.manifest.publishedBaselines[0].sha !== this.baseSha || this.bundle.manifest.reviewedEditorChanges.length) {
+      throw new Stop('单一发布基线不能继承额外编辑器变更。');
+    }
     this.reviewedBaselinesChecked = true;
   }
   async exportDriftDiagnostic(reason, observedSha) {
@@ -373,7 +388,7 @@ class Deployment {
     const publishedSha = (await this.git(['rev-parse', 'refs/remotes/origin/main'])).trim();
     const publishedTree = (await this.git(['rev-parse', 'refs/remotes/origin/main^{tree}'])).trim();
     const publishedBaseline = this.bundle.manifest.publishedBaselines.find(baseline => baseline.tree === publishedTree);
-    if (!publishedBaseline) return this.stopForDrift('妙搭已发布内容已偏离两份已审核发布基准', publishedSha);
+    if (!publishedBaseline) return this.stopForDrift('妙搭已发布内容已偏离本包固定的审核发布基准', publishedSha);
     const sourceChanges = (await this.git(['diff', '--no-renames', '--name-only', '-z', this.baseSha, 'HEAD'])).split('\0').filter(Boolean);
     const patchByPath = new Map(this.bundle.files.map(file => [file.platform_path, file]));
     const editorByPath = new Map(this.bundle.manifest.reviewedEditorChanges.map(change => [change.platform_path, change]));
@@ -402,18 +417,18 @@ class Deployment {
       this.runDir = fs.realpathSync(path.resolve(this.options.resume));
       if (path.dirname(this.runDir) !== fs.realpathSync(runs)) throw new Stop('--resume 必须指向本部署包 runs/ 中的隔离运行目录。');
       const candidate = readJSON(path.join(this.runDir, 'state.json'));
-      if (candidate.schema !== 4 || candidate.appId !== APP_ID || candidate.baseSha !== this.baseSha || candidate.manifestSha256 !== this.bundle.manifestSha256 || candidate.patchSha256 !== this.bundle.manifest.patchSha256 || candidate.target !== this.bundle.manifest.githubHeadSha) throw new Stop('旧运行现场与新版部署包不匹配。请使用新部署包和新的运行目录，不要继续旧 checkpoint。');
+      if (candidate.schema !== this.bundle.manifest.schema || candidate.appId !== APP_ID || candidate.baseSha !== this.baseSha || candidate.manifestSha256 !== this.bundle.manifestSha256 || candidate.patchSha256 !== this.bundle.manifest.patchSha256 || candidate.target !== this.bundle.manifest.githubHeadSha) throw new Stop('旧运行现场与新版部署包不匹配。请使用新部署包和新的运行目录，不要继续旧 checkpoint。');
       this.state = candidate;
     } else {
       const existing = fs.readdirSync(runs).map(name => path.join(runs, name)).filter(dir => fs.existsSync(path.join(dir, 'state.json')));
       const obsolete = existing.some(dir => {
-        try { const state = readJSON(path.join(dir, 'state.json')); return state.schema !== 4 || state.appId !== APP_ID || state.baseSha !== this.baseSha || state.manifestSha256 !== this.bundle.manifestSha256 || state.patchSha256 !== this.bundle.manifest.patchSha256 || state.target !== this.bundle.manifest.githubHeadSha; }
+        try { const state = readJSON(path.join(dir, 'state.json')); return state.schema !== this.bundle.manifest.schema || state.appId !== APP_ID || state.baseSha !== this.baseSha || state.manifestSha256 !== this.bundle.manifestSha256 || state.patchSha256 !== this.bundle.manifest.patchSha256 || state.target !== this.bundle.manifest.githubHeadSha; }
         catch { return true; }
       });
       if (obsolete) throw new Stop('当前目录包含旧版或不匹配的运行现场。请将新部署包解压到新的独立文件夹再运行，不要继续旧 checkpoint。');
       if (existing.length) throw new Stop(`已有运行现场，防止重复发布，请使用 --resume 指定目录：\n${existing.join('\n')}`);
       this.runDir = fs.mkdtempSync(path.join(runs, 'deploy-')); fs.chmodSync(this.runDir, 0o700);
-      this.state = { schema: 4, appId: APP_ID, baseSha: this.baseSha, target: this.bundle.manifest.githubHeadSha, manifestSha256: this.bundle.manifestSha256, patchSha256: this.bundle.manifest.patchSha256, branch: BRANCH, phase: 'created', createdAt: new Date(this.now()).toISOString() };
+      this.state = { schema: this.bundle.manifest.schema, appId: APP_ID, baseSha: this.baseSha, target: this.bundle.manifest.githubHeadSha, manifestSha256: this.bundle.manifestSha256, patchSha256: this.bundle.manifest.patchSha256, branch: BRANCH, phase: 'created', createdAt: new Date(this.now()).toISOString() };
       this.save();
     }
     this.repo = path.join(this.runDir, 'repo');
@@ -542,7 +557,8 @@ class Deployment {
       await this.assertVerifiedContent();
       await this.git(['add', '--', ...this.paths], `仅暂存本次${this.paths.length}个目标文件`);
       const changed = (await this.git(['diff', '--no-renames', '--cached', '--name-only'])).trim();
-      if (changed) await this.git(['commit', '-m', `feat: deploy recommendation workbench ${this.bundle.manifest.githubHeadSha.slice(0, 7)}`], '提交已校验的推荐工作台改动', { timeout: 300000, logOutput: true });
+      const message = this.bundle.manifest.schema === CURRENT_SCHEMA ? `${this.reason} (${this.bundle.manifest.githubHeadSha.slice(0, 7)})` : `feat: deploy recommendation workbench ${this.bundle.manifest.githubHeadSha.slice(0, 7)}`;
+      if (changed) await this.git(['commit', '-m', message], '提交已校验的推荐工作台改动', { timeout: 300000, logOutput: true });
       const expectedCommit = (await this.git(['rev-parse', 'HEAD'])).trim();
       const committedPaths = (await this.git(['diff', '--no-renames', '--name-only', this.state.platformBaseCommit, expectedCommit])).trim().split('\n').filter(Boolean);
       if (committedPaths.some(p => !this.paths.includes(p))) throw new Stop('提交中出现范围外文件，停止推送。');
@@ -572,7 +588,7 @@ class Deployment {
       const decision = decideRelease(r, this.state.expectedCommit);
       this.save({ phase: decision.kind === 'finished' ? 'deployed' : 'release_created', releaseStatus: decision.status, releaseCommit: typeof r.commit_id === 'string' ? r.commit_id : null, releaseOutcome: decision.kind });
       if (decision.kind === 'finished') {
-        this.log(`部署完成：release_id=${id}，commit=${this.state.expectedCommit}。发布理由：${REASON}`);
+        this.log(`部署完成：release_id=${id}，commit=${this.state.expectedCommit}。发布理由：${this.reason}`);
         if (decision.onlineUrl) this.print(`本轮发布访问链接：${decision.onlineUrl}`);
         return;
       }
@@ -599,9 +615,9 @@ class Deployment {
     await this.assertPublicationScope();
     if (await this.remoteHead() !== this.state.expectedCommit) return this.stopForRemoteDrift('核对发布范围后妙搭开发分支再次变化');
     // Durable checkpoint BEFORE the mutating command; timeouts are not retries.
-    this.save({ phase: 'release_requested', releaseRequestedAt: new Date(this.now()).toISOString(), releaseReason: REASON });
+    this.save({ phase: 'release_requested', releaseRequestedAt: new Date(this.now()).toISOString(), releaseReason: this.reason });
     let r;
-    try { r = releaseDetails(await this.cli('+release-create', ['--branch', BRANCH, '--apply-reason', REASON])); }
+    try { r = releaseDetails(await this.cli('+release-create', ['--branch', BRANCH, '--apply-reason', this.reason])); }
     catch (error) {
       if (error.commandExitCode === 10 && error.cliError?.subtype === 'confirmation_required') {
         this.save({ phase: 'pushed', cliGate: 'confirmation_required', releaseRequestNotSent: true });
@@ -653,5 +669,5 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   return 0;
 }
 
-module.exports = { APP_ID, BRANCH, BASE, BASE_TREE, PUBLISHED_BASELINES, REVIEWED_EDITOR_CHANGES, MANIFEST_SHA256, MINIMUM_TESTS, REASON, REMOTE_ALIAS, Stop, hash, gitBlob, redact, testFailureSummary, safeHttps, parseJsonEnvelope, cliErrorFields, parseCliFailure, releaseDetails, decideRelease, parseArgs, expectedPlatformHead, help, allowedBusinessPath, allowedPatchPath, loadBundle, runProcess, Deployment, main };
+module.exports = { APP_ID, BRANCH, BASE, BASE_TREE, CURRENT_SCHEMA, CURRENT_BASE, CURRENT_BASE_TREE, schemaPolicy, PUBLISHED_BASELINES, REVIEWED_EDITOR_CHANGES, MANIFEST_SHA256, MINIMUM_TESTS, REASON, CURRENT_REASON, REMOTE_ALIAS, Stop, hash, gitBlob, redact, testFailureSummary, safeHttps, parseJsonEnvelope, cliErrorFields, parseCliFailure, releaseDetails, decideRelease, parseArgs, expectedPlatformHead, help, allowedBusinessPath, allowedPatchPath, loadBundle, runProcess, Deployment, main };
 if (require.main === module) main().then(code => { process.exitCode = code; }).catch(error => { console.error(`停止：${redact(error.message)}`); process.exitCode = error.exitCode ?? 1; });

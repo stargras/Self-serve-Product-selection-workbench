@@ -5,7 +5,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import vm from 'node:vm';
 import { bindRecommendationBridge, publishRecommendationSnapshot, recommendationBridge } from '../../client/src/pages/selection-workbench/recommendation-bridge.ts';
 
-const empty = () => ({ data: null, items: [], categories: [], sourceReady: false });
+const empty = () => ({ data: null, items: [], categories: [], sourceReady: false, dataImportRevision: 0 });
 const actions = () => ({ openData() {}, openHistory() {}, openEvidence: () => true, openReview: () => true, openDecision: () => true });
 
 test('bridge snapshot stays referentially stable until a publication; unsubscribe removes notifications', () => {
@@ -54,7 +54,7 @@ function harness() {
   const opened: any[] = [];
   const published: any[] = [];
   const context: any = vm.createContext({
-    state, recommendationReady: true, recommendationDataRevision: 1, recommendationItems: [], sourceReady: false,
+    state, recommendationReady: true, recommendationDataRevision: 1, dataImportRevision: 1, recommendationItems: [], sourceReady: false,
     structuredClone, $: () => ({ hidden: false }), categories: () => ['家居'], orderedItems: (items: any[]) => items,
     parseFlagship: (value: any) => value === true ? true : null,
     cluesFor: () => ({ signals: ['待补证据'], risks: [], review: '待核' }),
@@ -81,6 +81,19 @@ test('recommendation data includes all eligible rows without legacy filters, ret
   assert.deepEqual(snapshot.items[0].v03Rule.missingFields, ['今日销量']);
   assert.equal(snapshot.items[0].quoteSummary, '待客户报价');
   assert.equal(snapshot.items[0].customerEvidence.banConfirmed, false);
+  assert.equal(snapshot.dataImportRevision, 1);
+});
+
+test('evidence publication changes snapshot revision without claiming a new source import', () => {
+  const detach = bindRecommendationBridge(actions());
+  const dataset = { rows: [{ name: '真实导入商品' }] };
+  publishRecommendationSnapshot({ ...empty(), data: dataset, dataImportRevision: 2 });
+  const before = recommendationBridge.getSnapshot();
+  publishRecommendationSnapshot({ ...empty(), data: dataset, dataImportRevision: 2, items: [{ customerEvidence: { reason: '补充证据' } }] });
+  const after = recommendationBridge.getSnapshot();
+  assert.equal(after.dataImportRevision, before.dataImportRevision);
+  assert.equal(after.revision, before.revision + 1);
+  detach();
 });
 
 test('current product decision joins picked before existing form; changed data or absent data refuses stale actions', () => {
