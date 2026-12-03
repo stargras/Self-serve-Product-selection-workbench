@@ -39,6 +39,9 @@ import {
   buildReport,
   reportMarkdown,
   observedWeekTrend,
+  datasetCategories,
+  availableMetricWindows,
+  conditionsForImportedData,
   type Candidate,
   type Conditions,
   type Criterion,
@@ -255,12 +258,22 @@ export default function RecommendationWorkspace() {
   const [report, setReport] = useState<SavedReport | null>(null);
   const [reportHistory, setReportHistory] = useState(false);
   const [hasAdvanced, setHasAdvanced] = useState(false);
-  const pendingGeneration = useRef(false);
-  const previousData = useRef(snapshot.data);
+  const windowChosenByUser = useRef(false);
+  const previousImportRevision = useRef<number | null>(null);
   const detailDialog = useRef<HTMLDialogElement>(null);
   const reportDialog = useRef<HTMLDialogElement>(null);
-  const updateConditions = (next: Partial<Conditions>) =>
+  const updateConditions = (next: Partial<Conditions>) => {
+    if (next.window !== undefined) windowChosenByUser.current = true;
     setConditions((previous) => ({ ...previous, ...next }));
+  };
+  const categoryOptions = useMemo(
+    () => datasetCategories(snapshot.data?.rows ?? []),
+    [snapshot.data],
+  );
+  const availableWindows = useMemo(
+    () => availableMetricWindows(snapshot.data?.rows ?? []),
+    [snapshot.data],
+  );
   const currentKeys = useMemo(
     () => new Set(snapshot.items.map((item) => productKey(item.row))),
     [snapshot.items],
@@ -350,58 +363,64 @@ export default function RecommendationWorkspace() {
       setNotice('小盘已更新，但未能保存到当前浏览器。请生成并下载报告备份。');
     }
   };
-  const generate = (data = snapshot.data) => {
+  const generate = (selectedConditions = conditions, message = '') => {
+    const data = recommendationBridge.getSnapshot().data;
     if (
-      (conditions.min !== '' &&
-        (!Number.isFinite(Number(conditions.min)) ||
-          Number(conditions.min) < 0)) ||
-      (conditions.max !== '' &&
-        (!Number.isFinite(Number(conditions.max)) ||
-          Number(conditions.max) < 0))
+      (selectedConditions.min !== '' &&
+        (!Number.isFinite(Number(selectedConditions.min)) ||
+          Number(selectedConditions.min) < 0)) ||
+      (selectedConditions.max !== '' &&
+        (!Number.isFinite(Number(selectedConditions.max)) ||
+          Number(selectedConditions.max) < 0))
     ) {
       setNotice('请填写有效的非负客单价。');
       return;
     }
     if (
-      conditions.min !== '' &&
-      conditions.max !== '' &&
-      Number(conditions.min) > Number(conditions.max)
+      selectedConditions.min !== '' &&
+      selectedConditions.max !== '' &&
+      Number(selectedConditions.min) > Number(selectedConditions.max)
     ) {
       setNotice('最低客单价不能高于最高客单价。');
       return;
     }
     if (!data) {
-      pendingGeneration.current = true;
       setNotice('条件已保留。先采集或导入商品数据，载入后自动生成推荐。');
       recommendationBridge.openData('collect');
       return;
     }
     setRun({
-      conditions: { ...conditions },
+      conditions: { ...selectedConditions },
       generatedAt: new Date().toISOString(),
       datasetName: data.name ?? '已载入商品',
       datasetMode: data.mode ?? 'csv',
     });
     setSessions({});
-    setNotice('推荐已生成。先判断这一批是否值得参考，再到小盘逐品核实。');
+    setNotice(`${message}推荐已生成。先判断这一批是否值得参考，再到小盘逐品核实。`);
   };
   useEffect(() => {
-    if (previousData.current === snapshot.data) return;
-    previousData.current = snapshot.data;
-    if (pendingGeneration.current && snapshot.data) {
-      pendingGeneration.current = false;
-      (
-        document.getElementById(
-          'workbench-data-dialog',
-        ) as HTMLDialogElement | null
-      )?.close();
-      generate(snapshot.data);
-    } else if (run) {
+    // Evidence updates also publish snapshots. Only a real import starts a new
+    // recommendation batch; edits must not reset the user's current page/pool.
+    if (previousImportRevision.current === snapshot.dataImportRevision) return;
+    previousImportRevision.current = snapshot.dataImportRevision;
+    if (!snapshot.data) {
       setRun(null);
       setSessions({});
-      setNotice('数据已更新，请按当前条件重新生成推荐。小盘保留已选快照。');
+      return;
     }
-  }, [snapshot.data]);
+    const prepared = conditionsForImportedData(
+      conditions,
+      snapshot.data.rows ?? [],
+      windowChosenByUser.current,
+    );
+    setConditions(prepared.conditions);
+    (
+      document.getElementById('workbench-data-dialog') as HTMLDialogElement | null
+    )?.close();
+    setRun(null);
+    setSessions({});
+    generate(prepared.conditions, `已载入本批商品。${prepared.notes.join('')}`);
+  }, [snapshot.dataImportRevision, snapshot.data]);
   useEffect(() => {
     if (focus && !detailDialog.current?.open) detailDialog.current?.showModal();
   }, [focus]);
@@ -622,12 +641,19 @@ export default function RecommendationWorkspace() {
           <select
             aria-label="商品类目"
             value={conditions.category}
+            disabled={!categoryOptions.length}
             onChange={(event) =>
               updateConditions({ category: event.target.value })
             }
           >
-            <option value="">全部类目</option>
-            {snapshot.categories.map((category) => (
+            <option value="">
+              {!snapshot.data
+                ? '载入数据后选择类目'
+                : categoryOptions.length
+                  ? '本批全部类目'
+                  : '未提供类目（展示全部商品）'}
+            </option>
+            {categoryOptions.map((category) => (
               <option key={category} value={category}>
                 {category}
               </option>
@@ -674,7 +700,7 @@ export default function RecommendationWorkspace() {
           >
             {WINDOW_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {option.label}{snapshot.data && !availableWindows.includes(option.value) ? '（本批未提供）' : ''}
               </option>
             ))}
           </select>
@@ -743,6 +769,9 @@ export default function RecommendationWorkspace() {
           {snapshot.data
             ? `${snapshot.data.mode === 'demo' ? '虚构演示 · ' : ''}${snapshot.data.name} · ${snapshot.data.rows.length} 条记录`
             : '尚未载入商品数据'}
+          {snapshot.data?.collection?.categoryLabel && (
+            <small> · 采集范围：{snapshot.data.collection.categoryLabel}</small>
+          )}
         </span>
         <button
           type="button"
@@ -808,6 +837,14 @@ export default function RecommendationWorkspace() {
           {dirty && (
             <div className="rec-warning">
               条件已修改，当前仍是上次结果。请重新生成后参考或换批。
+            </div>
+          )}
+          {run && !availableWindows.includes(displayConditions.window) && (
+            <div className="rec-warning">
+              当前数据没有{windowLabel(displayConditions.window)}排行指标，商品保留待核。
+              {availableWindows.length
+                ? `请选择本批已提供的${availableWindows.map(windowLabel).join('、')}后重新生成。`
+                : '请采集或导入带统计窗口的销量、GMV等数据。'}
             </div>
           )}
           {run && (
@@ -887,14 +924,41 @@ export default function RecommendationWorkspace() {
               <p>
                 {sorted.length
                   ? '小盘中的选择已保留。调整条件或补充数据后，可重新生成。'
-                  : '检查类目、价格口径与字段覆盖；仅有区间价时，可在更多条件中明确纳入。'}
+                  : [
+                      `本批已载入 ${snapshot.data?.rows?.length ?? 0} 条商品。`,
+                      filtered.diagnostics.excludedCategory > 0
+                        ? `${filtered.diagnostics.excludedCategory} 款不属于所选类目。` : '',
+                      filtered.diagnostics.missingPrice > 0
+                        ? `${filtered.diagnostics.missingPrice} 款缺少所选价格，无法确认是否符合价格范围。` : '',
+                      filtered.diagnostics.uncertainPrice > 0
+                        ? `${filtered.diagnostics.uncertainPrice} 款价格区间跨越筛选边界。` : '',
+                      filtered.diagnostics.priceOutOfRange > 0
+                        ? `${filtered.diagnostics.priceOutOfRange} 款价格不在所选范围内。` : '',
+                      filtered.diagnostics.excludedFlagship > 0
+                        ? `${filtered.diagnostics.excludedFlagship} 款已按条件排除旗舰店。` : '',
+                      !snapshot.items.length && snapshot.data?.rows?.length
+                        ? '本批商品均有已确认的禁入记录，请核对商品证据。' : '',
+                    ].join('')}
               </p>
+              {!sorted.length && (conditions.min !== '' || conditions.max !== '') && (
+                <button
+                  type="button"
+                  className="rec-secondary"
+                  onClick={() => {
+                    const next = { ...conditions, min: '', max: '' };
+                    setConditions(next);
+                    generate(next, '已按你的操作清除价格条件。');
+                  }}
+                >
+                  清除价格条件并重新生成
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => recommendationBridge.openData()}
+                onClick={() => recommendationBridge.openData('collect')}
                 className="rec-secondary"
               >
-                核对或补充数据
+                重新采集或导入数据
               </button>
             </div>
           ) : (

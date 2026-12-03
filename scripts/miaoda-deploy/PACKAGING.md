@@ -1,8 +1,55 @@
-# 推荐工作台迁移包制作（schema 4）
+# 选品工作台增量迁移包（schema 5，保留 schema 4 约束）
 
 此目录是未冻结的部署模板，清单指纹尚未固定时默认拒绝运行。测试只使用本地临时 Git 仓库和模拟 CLI，不调用云服务。
 
-## 清单字段
+## 当前 schema 5 清单
+
+本轮以已发布提交 `01d4e4b8ff72f129be494def8990477b2314b118` 为唯一内容基线，完整 tree 为 `c56ed2d43f8848ba9650f67041e49fdfc9271d43`。该 tree 从已冻结部署材料确定性重建；运行时仍读取固定提交并再次校验，不把推算替代现场检查。
+
+```json
+{
+  "schema": 5,
+  "appId": "app_17jrh3sqy5f",
+  "baseSha": "01d4e4b8ff72f129be494def8990477b2314b118",
+  "baseTree": "c56ed2d43f8848ba9650f67041e49fdfc9271d43",
+  "publishedBaselines": [
+    {
+      "sha": "01d4e4b8ff72f129be494def8990477b2314b118",
+      "tree": "c56ed2d43f8848ba9650f67041e49fdfc9271d43"
+    }
+  ],
+  "reviewedEditorChanges": [],
+  "githubHeadSha": "最终已审核 GitHub 提交的40位SHA",
+  "minimumTests": 156,
+  "patchFile": "collection-repair.patch",
+  "patchSha256": "补丁SHA-256",
+  "files": [
+    {
+      "path": "application/client/src/pages/selection-workbench/CollectorPanel.tsx",
+      "platform_path": "client/src/pages/selection-workbench/CollectorPanel.tsx",
+      "status": "modified",
+      "base_blob": "de0a117ef69699ad8c0cf2226aa95893c9900c46",
+      "head_blob": "最终审核文件Git blob SHA"
+    }
+  ]
+}
+```
+
+`files` 只填写本轮真实增量，修改文件的 `base_blob` 必须取自已发布01d4版本。除本次修复外，也要包括GitHub已修改但原r2没有部署的Node26兼容测试调整。已存在的官方依赖、锁文件及平台配置保持原内容，不能把GitHub与妙搭原有配置差异直接带入补丁。
+
+schema 5 的 `reviewedEditorChanges` 必须为空，不继承schema 4的四个editor路径；发布范围仅限本轮 `files`，每项仍核验最终blob与文件模式。`collector-presentation.ts`及`tests/collector/*.ts/.mjs`属于已有允许范围；`tests/browser/*.mjs`供Git归档和本地E2E，不放入部署补丁。
+
+本轮清单的`minimumTests`应填写最终全部应用测试数（当前156）；执行时按冻结清单的该值验收，保留通用143下限是为了兼容历史schema 4，不会降低新包门槛。schema 5的提交/发布理由固定为“修复采集入口、类目选择与推荐大盘自动载入”，schema 4保留原理由。
+
+新包使用新的独立解压目录。用户可沿用已验证的临时Node24进程，不更改全局安装：
+
+```bash
+npm exec --yes --package=node@24.22.3 -- node /path/to/new-package/deploy-selection.cjs
+```
+
+仅本包自身未完成的运行可使用同一包的`--resume`；不能把旧r2目录的checkpoint带入本包。
+
+## 历史 schema 4 清单（不用于本轮更新）
 
 以下四条 `reviewedEditorChanges` 及两份 `publishedBaselines` 是已审核的固定值，可以原样取自同目录 `reviewed-baselines.json`。`files` 必须替换成最终完整补丁清单；示例只展示一条。
 
@@ -77,14 +124,14 @@
 
 ## 运行保护
 
-开发分支只接受 d11f061 本身，或完整 tree 与之相同且至少有两个父提交的合并提交。main 必须对应两份已审核发布 tree 之一。任何未知代码/配置内容先导出诊断并停止，不做三方合并或覆盖。
+schema 5开发分支只接受01d4本身，或完整tree相同且至少有两个父提交的合并提交；main必须与01d4完整tree一致。历史schema 4继续固定d11f061源树和232/d11两份发布树及四条editor变更，不随schema 5放宽。任何未知代码/配置内容先导出诊断并停止，不做三方合并或覆盖。
 
-每次发布范围检查还会验证 HEAD 相对 d11f061 仅有本轮补丁文件变化，且每个变化 blob 等于最终审核版本。所有范围 diff 关闭重命名折叠，避免旧路径删除被新路径遮住。提交后再次验证所有补丁和已有 editor 文件的最终 blob 与 Git 文件模式：修改文件保留底稿模式，新增文件只能是普通非执行文件 100644，避免允许路径夹带其他内容或模式。
+每次发布范围检查还会验证 HEAD 相对本包固定迁移源 仅有本轮补丁文件变化，且每个变化 blob 等于最终审核版本。所有范围 diff 关闭重命名折叠，避免旧路径删除被新路径遮住。提交后再次验证所有补丁和已有 editor 文件的最终 blob 与 Git 文件模式：修改文件保留底稿模式，新增文件只能是普通非执行文件 100644，避免允许路径夹带其他内容或模式。
 
 默认在新隔离副本中精确应用补丁，安装锁定依赖（`--ignore-scripts`）、类型检查、全部测试、生产构建，再提交和非强推到 `sprint/default`。远端开发分支发生任何并发移动都会停止；从不推送 main。
 
 回归测试的 stdout/stderr 会完整脱敏后保存到本次 `runs/deploy-*/application-tests-*.log`，同时记录 Node 版本和退出码。失败摘要优先显示 TAP 的 `not ok`、模块导入异常及 error/location/stack，并给出完整日志路径。完整日志功能仅适用于非敏感 Node 测试命令，不用于 CLI 或 Git 响应。
 
-新包采用 schema 4 状态，不恢复 schema 3 或不同清单的旧 checkpoint，也不改写旧运行状态。创建发布前先落盘状态；结果不明时不重发。已有 release_id 时只查询同一发布，只有 `finished` 且 commit_id 与本轮提交一致才报告成功，审批等待立即停止。
+运行状态绑定本包schema和manifest指纹；schema 5拒绝schema 4或不同清单的旧checkpoint，也不改写旧运行状态。创建发布前先落盘状态；结果不明时不重发。已有 release_id 时只查询同一发布，只有 `finished` 且 commit_id 与本轮提交一致才报告成功，审批等待立即停止。
 
 允许归档到 GitHub 的内容是模板、冻结工具、离线测试、本文和 `reviewed-baselines.json`。不要归档生成的重复业务补丁、诊断、运行状态或凭据。

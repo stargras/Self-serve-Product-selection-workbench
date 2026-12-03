@@ -13,6 +13,9 @@ import {
   productKey,
   reportMarkdown,
   sortCandidates,
+  datasetCategories,
+  availableMetricWindows,
+  conditionsForImportedData,
   type Candidate,
   type Conditions,
   type PoolEntry,
@@ -376,6 +379,55 @@ test('默认类目加价格主路径纳入完整匹配的区间价，仍不使�
   assert.equal(price?.lo, 10);
   assert.equal(price?.hi, 20);
   assert.equal(defaultConditions().category, '', '默认条件工厂不会被上次筛选改写');
+});
+
+test('导入类目为唯一筛选来源：保留实际末级类目，不混入演示类目或采集全路径', () => {
+  const items = fromCsv(['商品名称', '商品ID', '产品所属类目', '客单价'], [
+    ['碗架', 'rack', '厨房置物架', '10-20'],
+    ['餐盘', 'plate', '餐具', '18'],
+    ['另一碗架', 'rack-2', '厨房置物架', '15'],
+  ]);
+  const rows = items.map(item => item.row);
+  assert.deepEqual(datasetCategories([]), []);
+  assert.deepEqual(new Set(datasetCategories(rows)), new Set(['厨房置物架', '餐具']));
+  const original = conditions({ category: '家具', min: '10', max: '20', includeBand: true });
+  const prepared = conditionsForImportedData(original, rows, false);
+  assert.equal(prepared.conditions.category, '', '失效的旧类目不应令新批次空白');
+  assert.equal(prepared.conditions.min, '10');
+  assert.equal(prepared.conditions.max, '20');
+  assert.match(prepared.notes.join(''), /新数据不含“家具”/);
+  assert.equal(original.category, '家具', '不改写上一次条件快照');
+  assert.equal(filterCandidates(items, prepared.conditions).items.length, 3);
+  const retained = conditionsForImportedData({ ...original, category: '厨房置物架' }, rows, false);
+  assert.equal(retained.conditions.category, '厨房置物架');
+  assert.deepEqual(ids(filterCandidates(items, retained.conditions).items), ['rack', 'rack-2']);
+});
+
+test('新采集批次默认采用实际有值窗口，用户主动选择的窗口不会被偷换', () => {
+  const items = fromCsv(['商品名称', '商品ID', '罗盘窗口数据'], [[
+    '昨日商品', 'yesterday', JSON.stringify({ day: { qty: { lo: 0, hi: 0 }, gmv: { lo: 0, hi: 0 } } }),
+  ]]);
+  const rows = items.map(item => item.row);
+  assert.deepEqual(availableMetricWindows(rows), ['day']);
+  const prepared = conditionsForImportedData(defaultConditions(), rows, false);
+  assert.equal(prepared.conditions.window, 'day');
+  assert.match(prepared.notes.join(''), /实际提供的昨日/);
+  assert.equal(metricValue(rows[0], 'qty', prepared.conditions.window)?.lo, 0);
+  const explicit = conditionsForImportedData(defaultConditions(), rows, true);
+  assert.equal(explicit.conditions.window, 'week');
+  assert.match(explicit.notes.join(''), /未提供近7天/);
+  assert.equal(metricValue(rows[0], 'qty', 'week'), null);
+});
+
+test('只有价格或滚动24小时数据时，不宣称已采到自然日或七天排行数据', () => {
+  assert.deepEqual(availableMetricWindows([{ price: 19.9 }]), []);
+  assert.deepEqual(availableMetricWindows([{ videoWindow: 1, qtyBand: { lo: 3, hi: 4 } }]), []);
+  assert.deepEqual(availableMetricWindows([{ videoWindow: 7, qtyBand: { lo: 3, hi: 4 } }]), ['week']);
+  const prepared = conditionsForImportedData(conditions({ min: '100', max: '200' }), [{ price: 19.9 }], false);
+  assert.equal(prepared.conditions.min, '100');
+  assert.equal(prepared.conditions.max, '200');
+  assert.equal(prepared.conditions.window, 'week');
+  assert.match(prepared.notes.join(''), /未提供近7天/);
 });
 
 test('真实详情CSV进入报告自然日表，保留区间和0，不把汇总或小时值拼成趋势', () => {

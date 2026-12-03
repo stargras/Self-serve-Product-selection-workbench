@@ -42,6 +42,7 @@ const $ = (id: string): any => document.getElementById(id);
 const listenerController = new AbortController();
 let recommendationReady=false;
 let recommendationDataRevision=0;
+let dataImportRevision=0;
 let recommendationItems:any[]=[];
 let sourceReady=false;
 const on = (el: any, type: string, fn: any, opts?: boolean | AddEventListenerOptions): void => {
@@ -73,7 +74,7 @@ const v03=createV03UI({onChange:(item,kind)=>{
   renderOutput();renderWizard();if($('library-record-dialog')?.open)renderRecordDialog();
   publishRecommendations();
 }});
-const categories = (): string[] => [...new Set<string>((state.data?.columns.includes('category') ? state.data.rows.map((row:any)=>row.category) : Object.keys(T.BASE)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
+const categories = (): string[] => [...new Set<string>((state.data?.rows??[]).map((row:any)=>String(row.category??'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
 const node=(tag:string,text?:string,cls?:string): any=>{
   const elem=document.createElement(tag);
   if(text!==undefined)elem.textContent=text;
@@ -698,10 +699,11 @@ function showSnapshotRows(){
   state.output={type:'preview',items:state.data.rows,scope:state.data.name};
   state.shown=12;renderOutput();
 }
-function setData(data,message){
+function setData(data,message,{freshImport=true}={}){
   cancelSelection();
   // Anonymous rows cannot safely be identified across separate imports.
-  if(data){const batchId=crypto.randomUUID();data={...data,rows:data.rows.map(row=>({...row,recommendationBatchId:batchId,recommendationDatasetName:data.name,recommendationDatasetMode:data.mode}))};}
+  if(freshImport)dataImportRevision+=1;
+  if(data&&freshImport){const batchId=crypto.randomUUID();data={...data,recommendationBatchId:batchId,rows:data.rows.map(row=>({...row,recommendationBatchId:batchId,recommendationDatasetName:data.name,recommendationDatasetMode:data.mode}))};}
   recommendationDataRevision+=1;
   const sameSnapshot=data?.mode==='snapshot'&&state.data?.mode==='snapshot'&&data.capturedAt===state.data.capturedAt;
   const cleared=!sameSnapshot&&state.picked.size>0;
@@ -744,7 +746,8 @@ on($('file'), 'change',async()=>{
     try{text=new TextDecoder('utf-8',{fatal:true}).decode(buffer);}
     catch{text=new TextDecoder('gb18030',{fatal:true}).decode(buffer);}
     const data=T.parseCSV(text,file.name);
-    setData(data,`已导入 ${data.rows.length} 条商品${data.skipped?`，忽略 ${data.skipped} 条缺少商品名称的记录`:''}${data.duplicates?`，跨来源合并补充 ${data.duplicates} 条`:''}${data.conflictCount?`，${data.conflictCount} 项冲突已保留原值待核`:''}。核对条件后运行筛选。`);
+    if(!data.rows.length)throw new Error('CSV 中没有可用商品，请检查商品名称列及数据行。');
+    setData(data,`已导入 ${data.rows.length} 条商品${data.skipped?`，忽略 ${data.skipped} 条缺少商品名称的记录`:''}${data.duplicates?`，跨来源合并补充 ${data.duplicates} 条`:''}${data.conflictCount?`，${data.conflictCount} 项冲突已保留原值待核`:''}，已载入今日推荐大盘。`);
   }catch(error){if(current===state.importId)showFile(`${error.message||'读取失败，请重新导出 CSV。'} 未更改现有数据。`,true);}
 });
 // 粘贴 CSV → 预览 → 确认载入：预览只解析不写数据，确认后才走 setData（同步作废旧结果与 AI 任务）。
@@ -847,7 +850,7 @@ on($('supplement-form'), 'submit',event=>{
     conflictBox.append(node('h4',`${result.conflicts.length} 项冲突（已保留原值，未覆盖）`));
     result.conflicts.forEach(c=>conflictBox.append(node('p',`${c.field}：原值「${c.original}」≠ 补录「${c.incoming}」（来源 ${c.source}）`,'warn')));
   }else conflictBox.hidden=true;
-  nextDataRequest();setData(data,`已按 ID 补录 ${result.mergedCount} 条商品${result.conflicts.length?`，${result.conflicts.length} 项冲突保留原值`:''}。旧结果与 AI 任务已作废，请重新确认筛选。`);
+  nextDataRequest();setData(data,`已按 ID 补录 ${result.mergedCount} 条商品${result.conflicts.length?`，${result.conflicts.length} 项冲突保留原值`:''}。请重新核实更新后的商品。`,{freshImport:false});
   renderSupplementPanel();note2('supp-note','补录已应用，需重新确认筛选。');
   event.target.reset();$('supp-source').value='';
 });
@@ -862,7 +865,7 @@ on($('compare-form'), 'submit',event=>{
   const evaluated=evaluateCompareEntry(entry);
   const row=rows.find((r:any)=>productRef(r)===ref);
   if(row){(row.compareEvidence??=[]).push(evaluated);}
-  nextDataRequest();setData({...state.data,rows},'已保存一条手工比价证据。');
+  nextDataRequest();setData({...state.data,rows},'已保存一条手工比价证据。',{freshImport:false});
   renderSupplementPanel();
   note2('cmp-note',evaluated.status==='comparable'?'比价证据齐全，可用于人工复核（不自动算价格优势）。':`已保存但标为待核：${evaluated.pendingReasons.join('、')}。规格/日期/价格不齐不报确定优势。`,evaluated.status!=='comparable');
   event.target.reset();
@@ -882,12 +885,13 @@ WorkbenchSource.onChange(ready=>{sourceReady=ready;$('enterprise-load').hidden=!
 on($('enterprise-load'), 'click',async()=>{
   const current=nextDataRequest(),controller=new AbortController();
   state.sourceRun=controller;$('enterprise-load').disabled=true;
-  showFile('正在加载企业授权数据…');
+  showFile('正在采集商品数据，请稍候…');
   try{
     const data=await WorkbenchSource.load(controller.signal);
-    if(current===state.importId)setData(data,`已载入 ${data.rows.length} 条企业授权记录。`);
+    if(!data.rows.length)throw new Error('本次没有采集到可用商品。');
+    if(current===state.importId)setData(data,`已采集 ${data.rows.length} 条商品，已载入今日推荐大盘。`);
   }catch{
-    if(current===state.importId)showFile('企业数据未能加载，保留原数据。请稍后重试。',true);
+    if(current===state.importId)showFile('采集未完成，保留原数据。请查看在线采集中的提示。',true);
   }finally{
     if(current===state.importId){state.sourceRun=null;$('enterprise-load').disabled=false;}
   }
@@ -2261,10 +2265,15 @@ function renderWizardFooter(){
 function renderWizard(){syncWizard();}
 // 切换数据来源（在线采集 / 导入 CSV 互斥，仅展开所选）。
 function setDataSourceMode(mode:'collect'|'csv'){
+  // Import feedback belongs to the CSV tab; a collector failure has its own
+  // visible progress message and must not appear as a CSV upload error.
+  if(mode!==state.dataSourceMode)showFile('');
   state.dataSourceMode=mode;
   const collect=mode==='collect';
   $('data-source-collect').setAttribute('aria-pressed',String(collect));
   $('data-source-csv').setAttribute('aria-pressed',String(!collect));
+  $('data-source-collect').setAttribute('aria-selected',String(collect));
+  $('data-source-csv').setAttribute('aria-selected',String(!collect));
   $('data-pane-collect').hidden=!collect;$('data-pane-collect').inert=!collect;
   $('data-pane-csv').hidden=collect;$('data-pane-csv').inert=collect;
 }
@@ -2503,7 +2512,7 @@ function publishRecommendations():void {
       savedDecision:state.decisions.get(decisionInfo(item).key)??null,
     };
   });
-  publishRecommendationSnapshot({data:state.data,items:recommendationItems,categories:categories(),sourceReady});
+  publishRecommendationSnapshot({data:state.data,items:recommendationItems,categories:categories(),sourceReady,dataImportRevision});
 }
 function currentRecommendationItem(item:any):any|null {
   if(!state.data||!item?.row||item.recommendationDataRevision!==recommendationDataRevision)return null;
@@ -2517,7 +2526,7 @@ function pickRecommendationItem(item:any):void {
   state.workJob=null;state.workSummary='';
   renderWizard();
 }
-function openRecommendationData(mode:'collect'|'csv'='csv'):void {
+function openRecommendationData(mode:'collect'|'csv'='collect'):void {
   setDataSourceMode(mode);
   state.wizardStep=1;syncWizard();renderSupplementPanel();
   const dialog=$('workbench-data-dialog');
@@ -2541,7 +2550,7 @@ function openRecommendationDecision(request:any,choice?:string):boolean {
   pickRecommendationItem(item);openDecision(decisionInfo(item),choice);return true;
 }
 
-restoreDecisions();restoreFiveDim();restoreProfitReports();renderDraft();renderGuide();renderData();renderOutput();renderRuleVersion();setDataSourceMode('csv');setRequirementMode('manual');syncWizard();
+restoreDecisions();restoreFiveDim();restoreProfitReports();renderDraft();renderGuide();renderData();renderOutput();renderRuleVersion();setDataSourceMode('collect');setRequirementMode('manual');syncWizard();
 const unbindRecommendationBridge=bindRecommendationBridge({
   openData:openRecommendationData,openHistory:openRecommendationHistory,
   openEvidence:openRecommendationEvidence,openReview:openRecommendationReview,openDecision:openRecommendationDecision,

@@ -39,7 +39,7 @@ const SelectionWorkbench = () => {
       <RecommendationWorkspace />
       <dialog id="workbench-data-dialog" className="workbench-data-dialog" aria-labelledby="workbench-data-title">
         <div className="review-head">
-          <div><h2 id="workbench-data-title">采集与导入商品数据</h2><p className="subtle">载入商品后返回推荐工作台，也可在此补充缺失字段。</p></div>
+          <div><h2 id="workbench-data-title">数据与采集</h2><p className="subtle">在线采集罗盘商品，或上传 CSV 表格。完成后自动载入今日推荐大盘。</p></div>
           <form method="dialog"><button type="submit" className="btn ghost">返回推荐</button></form>
         </div>
       <div className="frame legacy-data-workspace">
@@ -74,35 +74,35 @@ const SelectionWorkbench = () => {
 
         <div id="input-view">
           <section id="wb-step-1" className="wizard-panel" data-wizard-step="1" aria-labelledby="wizard-title">
-            <div className="provenance">
+            <div className="provenance" hidden inert>
               <h3 id="data-title">商品数据</h3>
               <span className="pill" id="data-badge">尚未导入</span>
               <p className="subtle" id="data-description">选择一种数据来源：在线采集本机罗盘，或导入有权使用的商品 CSV。</p>
             </div>
-            <div className="wizard-seg" role="tablist" aria-label="数据来源（互斥）">
-              <button type="button" role="tab" id="data-source-collect" className="btn small" aria-pressed="false">在线采集</button>
-              <button type="button" role="tab" id="data-source-csv" className="btn small" aria-pressed="true">导入 CSV</button>
+            <div className="wizard-seg" role="tablist" aria-label="数据来源">
+              <button type="button" role="tab" id="data-source-collect" className="btn small" aria-controls="data-pane-collect" aria-selected="true" aria-pressed="true">在线采集</button>
+              <button type="button" role="tab" id="data-source-csv" className="btn small" aria-controls="data-pane-csv" aria-selected="false" aria-pressed="false">导入 CSV</button>
             </div>
 
-            <div id="data-pane-collect" hidden inert>
+            <div id="data-pane-collect" role="tabpanel" aria-labelledby="data-source-collect">
               <CollectorPanel />
             </div>
 
-            <div id="data-pane-csv">
+            <div id="data-pane-csv" role="tabpanel" aria-labelledby="data-source-csv" hidden inert>
               <div className="controls csv-import-row">
-                <label className="csv-file-label" htmlFor="file">
-                  <input id="file" type="file" accept=".csv,text/csv" aria-label="选择授权 CSV 文件导入" />
-                  <span className="subtle">选择本机授权 CSV（.csv）</span>
-                </label>
-                <button id="upload" type="button" className="btn"><svg aria-hidden="true"><use href="#i-upload" /></svg>导入罗盘 CSV</button>
+                <input id="file" type="file" accept=".csv,text/csv" aria-label="选择 CSV 文件" hidden />
+                <button id="upload" type="button" className="btn primary"><svg aria-hidden="true"><use href="#i-upload" /></svg>选择 CSV 文件并导入</button>
+                <p className="subtle">上传静态商品表格（.csv，10 MB 以内），需包含商品名称；类目、客单价等字段按表格实际内容读取。</p>
+              </div>
+              <p id="file-status" className="note file-status" role="status" />
+              <div hidden inert aria-hidden="true">
                 <button id="snapshot-load" type="button" hidden className="btn">载入最近测试</button>
                 <button id="enterprise-load" type="button" className="btn" hidden>加载企业授权数据</button>
                 <button id="demo" type="button" className="btn">虚构演示</button>
                 <button id="remove" type="button" className="btn ghost" hidden>移除数据</button>
               </div>
               <span id="snapshot-origin" hidden />
-              <p id="file-status" className="note file-status" role="status" />
-              <details className="data-help csv-paste-panel">
+              <details className="data-help csv-paste-panel" hidden inert>
                 <summary>粘贴 CSV → 预览 → 确认载入</summary>
                 <p className="subtle">无法选择文件时，可把 CSV 文本粘贴到此处，先预览解析结果再确认载入。企业授权记录仅在本页处理，不会发送给 AI。</p>
                 <textarea id="csv-paste" rows={6} spellCheck={false} placeholder="粘贴含表头的 CSV 文本…" aria-label="粘贴 CSV 文本" />
@@ -116,7 +116,7 @@ const SelectionWorkbench = () => {
               </details>
             </div>
 
-            <details className="data-help wizard-reconcile" id="data-reconcile">
+            <details className="data-help wizard-reconcile" id="data-reconcile" hidden inert>
               <summary>核对与补充数据（覆盖率、按 ID 补数、比价证据、类目别名）</summary>
               <div id="coverage-summary" className="coverage-summary" />
               <details className="data-help" id="supplement-panel">

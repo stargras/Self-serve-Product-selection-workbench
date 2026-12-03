@@ -1301,15 +1301,57 @@
 }
 
 .selection-workbench .workbench-data-dialog {
-  width: min(1050px, calc(100vw - 32px));
+  width: min(760px, calc(100vw - 32px));
   max-width: none;
   max-height: 90vh;
+  margin: auto;
   padding: 24px;
   background: #fffef9;
 }
 .workbench-data-dialog .legacy-data-workspace {
   width: 100%;
   margin: 0;
+}
+.workbench-data-dialog .collector-panel {
+  border: 0;
+  padding: 0;
+  margin: 16px 0 0;
+}
+.workbench-data-dialog .collector-main {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.selection-workbench .workbench-data-dialog [role='tab'][aria-selected='true'],
+.selection-workbench .workbench-data-dialog [role='tab'][aria-selected='true']:hover {
+  color: #fffefa;
+  background: #163a31;
+  border-color: #163a31;
+}
+.selection-workbench .workbench-data-dialog .btn.primary:hover:not(:disabled) {
+  color: #fffefa;
+  background: #246950;
+  border-color: #246950;
+}
+.workbench-data-dialog .collector-main .field {
+  min-width: 0;
+}
+.workbench-data-dialog .collector-main select,
+.workbench-data-dialog .collector-main input {
+  width: 100%;
+  min-width: 0;
+}
+.workbench-data-dialog .csv-import-row {
+  align-items: flex-start;
+  flex-direction: column;
+  padding: 24px 0 8px;
+}
+@media (max-width: 600px) {
+  .selection-workbench .workbench-data-dialog {
+    padding: 18px;
+  }
+  .workbench-data-dialog .collector-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .workbench-data-dialog > .review-head {
   position: sticky;

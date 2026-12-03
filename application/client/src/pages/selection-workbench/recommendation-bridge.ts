@@ -1,6 +1,8 @@
 /** React reads snapshots; the existing workbench remains the owner of data and records. */
 export interface RecommendationSnapshot {
   revision: number;
+  /** Changes only when a new source file/collection replaces the dataset. */
+  dataImportRevision: number;
   data: any | null;
   items: any[];
   categories: string[];
@@ -17,6 +19,7 @@ export interface RecommendationActions {
 
 let snapshot: RecommendationSnapshot = {
   revision: 0,
+  dataImportRevision: 0,
   data: null,
   items: [],
   categories: [],
@@ -42,6 +45,7 @@ export function bindRecommendationBridge(
     if (binding !== owner) return;
     binding = null;
     publishRecommendationSnapshot({
+      dataImportRevision: 0,
       data: null,
       items: [],
       categories: [],
