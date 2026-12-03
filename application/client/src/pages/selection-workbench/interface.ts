@@ -96,9 +96,11 @@ function extraLabel(key,value){
   if(key==='decision')return T.DECISIONS[value]??value;
   return value;
 }
+// 统一条件签名：基础草稿 + 旗舰店排除开关，用于 AI 任务有效性校验。
+function filterSignature(){return JSON.stringify({draft:state.draft,excludeFlagship:!!state.excludeFlagship});}
 function tags(){
   const d=state.draft;return [d.category&&`类目 · ${d.category}`,(d.min!==''||d.max!=='')&&`${d.priceBasis==='estimated'?'估计成交均价（待核）':'客单价'} · ${priceLabel(d)}${d.includeBand&&d.priceBasis!=='estimated'?'（含待核价区间）':''}`,d.time.kind&&`上架 · ${timeLabel(d.time)}`,
-    ...extraFields.map(key=>d[key]&&`${T.LABEL[key]} · ${extraLabel(key,d[key])}`)].filter(Boolean);
+    ...extraFields.map(key=>d[key]&&`${T.LABEL[key]} · ${extraLabel(key,d[key])}`),state.excludeFlagship&&'排除 · 品牌旗舰店'].filter(Boolean);
 }
 function renderDraft(){
   const d=state.draft, allowed=categories(), cat=$('category'), range=$('time');
@@ -337,7 +339,7 @@ on($('remove-missing'), 'click',()=>{
   }
   invalidate();renderDraft();note('field-note','已移除缺失字段对应的条件，请核对保留条件后重新生成候选。');
 });
-on($('excludeFlagship'), 'change',()=>{state.excludeFlagship=$('excludeFlagship').checked;invalidate();note('field-note',state.excludeFlagship?'已勾选排除品牌旗舰店；状态未识别的商品会保留并标「待核」。请重新确认筛选。':'');});
+on($('excludeFlagship'), 'change',()=>{state.excludeFlagship=$('excludeFlagship').checked;state.workJob=null;state.workSummary='';invalidate();renderDraft();note('field-note',state.excludeFlagship?'已勾选排除品牌旗舰店；状态未识别的商品会保留并标「待核」。请重新确认筛选。':'');});
 on($('includeBand'), 'change',()=>{state.draft.includeBand=$('includeBand').checked;invalidate();renderDraft();note('field-note','');});
 function mergedPrice(value){
   const next={min:state.draft.min,max:state.draft.max,...value};
@@ -668,6 +670,7 @@ on($('copy'), 'click',async()=>{
 });
 on($('clear'), 'click',()=>{
   state.draft=blank();state.marks={};state.queue=[];state.notes=[];state.applied=[];state.active=false;
+  state.excludeFlagship=false;$('excludeFlagship').checked=false;
   $('intent').value='';invalidate();renderDraft();renderGuide();note('field-note','已清空条件。');
 });
 function showFile(message='',isError=false){note('file-status',message,isError);}
@@ -997,13 +1000,13 @@ function makeWorkJob(pickedResult,data,includeNames){
     `任务数据：${JSON.stringify({allowBusinessData,ruleContext:{version:V03_VERSION,mode,ruleTieringApplied:false,configSignature:signature},items:records})}`
   ].join('\n\n');
   return {id,pickedResult,byId:new Map(records.map((r,i)=>[r.id,chartID(pickedResult.items[i])])),prompt,
-    context:{evidenceRevision:state.evidenceRevision??0,filterSignature:JSON.stringify(state.draft),mode,allowBusinessData,configVersion:V03_VERSION,configSignature:signature,importId:state.importId,dataName:data.name,rowCount:data.rows.length,pickedIds:pickedResult.items.map(chartID).sort()}};
+    context:{evidenceRevision:state.evidenceRevision??0,filterSignature:filterSignature(),mode,allowBusinessData,configVersion:V03_VERSION,configSignature:signature,importId:state.importId,dataName:data.name,rowCount:data.rows.length,pickedIds:pickedResult.items.map(chartID).sort()}};
 }
 function currentJobContext(){
   const cfg=state.ruleConfig;
   const mode:WorkbenchRuleMode=state.ruleMode;
   const allowBusinessData=aiAdapter?.allowBusinessData===true;
-  return {evidenceRevision:state.evidenceRevision??0,filterSignature:JSON.stringify(state.draft),mode,allowBusinessData,configVersion:V03_VERSION,configSignature:JSON.stringify({version:V03_VERSION,mode}),
+  return {evidenceRevision:state.evidenceRevision??0,filterSignature:filterSignature(),mode,allowBusinessData,configVersion:V03_VERSION,configSignature:JSON.stringify({version:V03_VERSION,mode}),
     importId:state.importId,dataName:state.data?.name??'',rowCount:state.data?.rows.length??0,
     pickedIds:[...state.picked.keys()].sort()};
 }

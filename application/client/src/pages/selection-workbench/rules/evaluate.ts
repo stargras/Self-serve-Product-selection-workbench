@@ -3,6 +3,7 @@ import {
   RULE_MODE_LABELS,
   RULE_VERDICT_LABELS,
   type FailedRule,
+  type MetricRange,
   type RuleConfig,
   type RuleEvaluation,
   type RuleEvidence,
@@ -102,29 +103,24 @@ function sharedGate(
   partial: RuleEvaluation,
   product: RuleProduct,
   config: RuleConfig,
-): { rejected: FailedRule | null; excludeHit: boolean; highCommission: boolean; clue?: string } {
+): { rejected: FailedRule | null; excludeHit: boolean; highCommission: boolean; clues: string[] } {
   const text = `${product.name} ${product.category}`;
+  // 各规则独立执行，累计全部线索与缺数，不提前返回。
+  const clues: string[] = [];
+  let excludeHit = false;
+  let highCommission = false;
   const excludeHitWords = matchWords(text, config.shared.excludeWords);
   if (excludeHitWords.length > 0) {
     // v0.7：排除词只作履约风险线索，不硬淘汰（运营已选 clue）。
-    return {
-      rejected: null,
-      excludeHit: true,
-      highCommission: false,
-      clue: `履约风险线索：品名或类目含「${excludeHitWords.join('、')}」，报价时确认包装与货损`,
-    };
+    excludeHit = true;
+    clues.push(`履约风险线索：品名或类目含「${excludeHitWords.join('、')}」，报价时确认包装与货损`);
   }
 
   const counterfeit = matchWords(text, config.shared.counterfeitWords);
   const audience = matchWords(text, config.shared.audienceMismatchWords);
   if (counterfeit.length > 0 || audience.length > 0) {
     // v0.7：仿品/客群不符只作线索，需人工核实合规与客群。
-    return {
-      rejected: null,
-      excludeHit: false,
-      highCommission: false,
-      clue: `合规/客群线索：命中「${[...counterfeit, ...audience].join('、')}」，需人工核实`,
-    };
+    clues.push(`合规/客群线索：命中「${[...counterfeit, ...audience].join('、')}」，需人工核实`);
   }
   if (config.shared.counterfeitWords.length === 0 && config.shared.audienceMismatchWords.length === 0) {
     partial.pendingChecks.push('仿品、客群不符词表为缺口（空表），当前不参与判定，待补词表后复核。');
@@ -141,19 +137,27 @@ function sharedGate(
     });
     // 佣金低于门槛只作线索，不硬淘汰（v0.7 运营选择：仅排除词保留硬淘汰）。
     if (commission.value < config.shared.commissionPass.value) {
-      return {
-        rejected: null,
-        excludeHit: false,
-        highCommission: false,
-        clue: `佣金 ${commission.value}% 低于 ${config.shared.commissionPass.value}% 门槛，仅作线索，需人工核对利润`,
-      };
+      clues.push(`佣金 ${commission.value}% 低于 ${config.shared.commissionPass.value}% 门槛，仅作线索，需人工核对利润`);
+    } else {
+      highCommission = high;
     }
-    return { rejected: null, excludeHit: false, highCommission: high };
+  } else {
+    // 缺佣金：计入统一缺数，页面、详情与 AI 任务同为「待核」；不填 0，不影响其他规则。
+    partial.missingFields.push('佣金率');
+    partial.pendingChecks.push('佣金门槛规则：缺数据，无法判断（补佣金比例后复核利润）。');
+    clues.push('缺佣金率，佣金门槛待核');
   }
-  // 缺佣金：佣金门槛规则缺数据，无法判断；不填 0，不影响其他规则。
-  partial.pendingChecks.push('佣金门槛规则：缺数据，无法判断（补佣金比例后复核利润）。');
-  return { rejected: null, excludeHit: false, highCommission: false };
+  return { rejected: null, excludeHit, highCommission, clues };
 }
+
+type Trend = 'below' | 'ok' | 'unknown';
+// 用区间上下界判断今/昨比是否低于阈值：整个区间都低于才确认，都不低于才通过；其余无法确认。不取中值。
+function trendAgainst(today: MetricRange, yesterday: MetricRange, threshold: number): Trend {
+  if (today.hi < yesterday.lo * threshold) return 'below';
+  if (today.lo >= yesterday.hi * threshold) return 'ok';
+  return 'unknown';
+}
+const isPoint = (range: MetricRange): boolean => range.lo === range.hi;
 
 // 好评率/家电门槛：硬淘汰返回失败规则，软观察返回原因。
 function reviewGate(
@@ -205,7 +209,7 @@ function evaluatePotential(product: RuleProduct, config: RuleConfig): RuleEvalua
     return finalize(partial, product, 'potential', config, null, false, shared.excludeHit);
   }
   partial.highCommission = shared.highCommission;
-  const clues: string[] = shared.clue ? [shared.clue] : [];
+  const clues: string[] = [...shared.clues];
   if (product.isFlagship === true) clues.push('品牌旗舰店商品，需核实是否为大品牌主导，不直接作为测款对象');
   if (product.isFlagship === null) partial.pendingChecks.push('是否品牌旗舰店未知，待核');
 
@@ -241,14 +245,31 @@ function evaluatePotential(product: RuleProduct, config: RuleConfig): RuleEvalua
       partial.pendingChecks.push('突增倍数：今昨统计口径未校齐，待核（不比较未结束的今日与昨日全天）。');
       clues2.push('今昨统计口径未校齐，突增倍数待核');
     } else {
-      ({ ratio, fromZero } = salesRatio(todayMid, yesterdayMid));
-      partial.evidence.push({
-        label: '今日/昨日销量',
-        value: `今/昨${fromZero ? '：昨日为 0，从零起量' : ratio !== null ? `倍数 ${ratio.toFixed(2)}` : ''}`,
-      });
-      if (fromZero) partial.fromZero = true;
-      if (!fromZero && ratio !== null && ratio < config.potential.surgeRatio.value) {
-        clues2.push(`今/昨倍数 ${ratio.toFixed(2)} 低于 ${config.potential.surgeRatio.value} 倍，突增不足，需核实`);
+      const t = product.today!.range;
+      const y = product.yesterday!.range;
+      if (y.hi === 0) {
+        if (t.lo > 0) {
+          fromZero = true;
+          partial.fromZero = true;
+          partial.evidence.push({ label: '今日/昨日销量', value: '今/昨：昨日为 0，从零起量' });
+        } else if (t.hi > 0) {
+          partial.missingFields.push('突增趋势确认');
+          partial.pendingChecks.push('突增倍数：今日区间含 0，无法确认从零起量，待核。');
+          clues2.push('突增倍数待核：今日区间下限为 0，无法确认');
+        }
+      } else {
+        if (isPoint(t) && isPoint(y)) {
+          ({ ratio } = salesRatio(t.mid, y.mid));
+          if (ratio !== null) partial.evidence.push({ label: '今日/昨日销量', value: `倍数 ${ratio.toFixed(2)}` });
+        }
+        const trend = trendAgainst(t, y, config.potential.surgeRatio.value);
+        if (trend === 'below') {
+          clues2.push(`今日区间上界 ${t.hi} 低于昨日下界 ${y.lo} × ${config.potential.surgeRatio.value}，突增不足，需核实`);
+        } else if (trend === 'unknown') {
+          partial.missingFields.push('突增趋势确认');
+          partial.pendingChecks.push('突增倍数：今/昨销量区间重叠，按上下界无法确认，待核（不取中值）。');
+          clues2.push('突增倍数待核：销量区间过宽，上下界无法确认');
+        }
       }
     }
   }
@@ -285,7 +306,7 @@ function evaluateHit(product: RuleProduct, config: RuleConfig): RuleEvaluation {
     return finalize(partial, product, 'hit', config, null, false, shared.excludeHit);
   }
   partial.highCommission = shared.highCommission;
-  const clues: string[] = shared.clue ? [shared.clue] : [];
+  const clues: string[] = [...shared.clues];
   if (product.isFlagship === true) clues.push('品牌旗舰店商品，需核实是否为大品牌主导，不直接作为跟款对象');
   if (product.isFlagship === null) partial.pendingChecks.push('是否品牌旗舰店未知，待核');
 
@@ -316,10 +337,23 @@ function evaluateHit(product: RuleProduct, config: RuleConfig): RuleEvaluation {
       partial.pendingChecks.push('回落线：今昨统计口径未校齐，待核。');
       watchReasons.push('今昨统计口径未校齐，回落判断待核');
     } else {
-      ({ ratio } = salesRatio(todayMid, yesterdayMid));
-      partial.evidence.push({ label: '今日/昨日销量', value: ratio !== null ? `今/昨比 ${ratio.toFixed(2)}` : '昨日为 0，比值不适用' });
-      if (ratio !== null && ratio < config.hit.pullbackRatio.value) {
-        watchReasons.push(`今/昨比 ${ratio.toFixed(2)} 低于回落线 ${config.hit.pullbackRatio.value}，疑似见顶，需核实`);
+      const t = product.today!.range;
+      const y = product.yesterday!.range;
+      if (y.hi === 0) {
+        partial.evidence.push({ label: '今日/昨日销量', value: '昨日为 0，比值不适用' });
+      } else {
+        if (isPoint(t) && isPoint(y)) {
+          ({ ratio } = salesRatio(t.mid, y.mid));
+          if (ratio !== null) partial.evidence.push({ label: '今日/昨日销量', value: `今/昨比 ${ratio.toFixed(2)}` });
+        }
+        const trend = trendAgainst(t, y, config.hit.pullbackRatio.value);
+        if (trend === 'below') {
+          watchReasons.push(`今日区间上界 ${t.hi} 低于昨日下界 ${y.lo} × ${config.hit.pullbackRatio.value}，确认回落，疑似见顶，需核实`);
+        } else if (trend === 'unknown') {
+          partial.missingFields.push('回落趋势确认');
+          partial.pendingChecks.push('回落线：今/昨销量区间重叠，按上下界无法确认，待核（不取中值）。');
+          watchReasons.push('回落待核：销量区间过宽，上下界无法确认');
+        }
       }
     }
   }
