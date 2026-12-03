@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 import { workbenchAIAdapter } from './ai-adapter';
 import CollectorPanel from './CollectorPanel';
+import RecommendationWorkspace from './RecommendationWorkspace';
 import { initCollector } from './collector/collector-adapter';
 import { initWorkbench, workbenchCommand } from './interface';
 import { downloadVerificationBundle } from './verification-bundle';
@@ -35,8 +36,14 @@ const SelectionWorkbench = () => {
         <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4" /></symbol>
         <symbol id="i-package" viewBox="0 0 24 24"><path d="m21 8-9-5-9 5v8l9 5 9-5Zm-18 0 9 5 9-5m-9 5v8M7.5 5.5l9 5" /></symbol>
       </svg>
-      <main className="frame">
-        <header className="bar">
+      <RecommendationWorkspace />
+      <dialog id="workbench-data-dialog" className="workbench-data-dialog" aria-labelledby="workbench-data-title">
+        <div className="review-head">
+          <div><h2 id="workbench-data-title">采集与导入商品数据</h2><p className="subtle">载入商品后返回推荐工作台，也可在此补充缺失字段。</p></div>
+          <form method="dialog"><button type="submit" className="btn ghost">返回推荐</button></form>
+        </div>
+      <div className="frame legacy-data-workspace">
+        <header className="bar" hidden inert>
           <div className="brand"><span className="logo"><svg aria-hidden="true"><use href="#i-scan" /></svg></span>商家选品工作台</div>
           <div className="bar-right">
             <button id="wizard-library-entry" type="button" className="btn small">选品记录</button>
@@ -45,7 +52,7 @@ const SelectionWorkbench = () => {
           </div>
         </header>
 
-        <nav id="wizard-top" className="wizard-top" aria-label="选品三步流程">
+        <nav id="wizard-top" className="wizard-top" aria-label="选品三步流程" hidden inert>
           <button type="button" className="wizard-tab" id="wizard-tab-1" data-step="1" aria-current="step">
             <span className="wizard-tab-index">1</span>
             <span className="wizard-tab-text"><b>准备数据</b><small id="wizard-tab-state-1">待载入数据</small></span>
@@ -59,7 +66,7 @@ const SelectionWorkbench = () => {
             <span className="wizard-tab-text"><b>深挖与决定</b><small id="wizard-tab-state-3">前置：先勾选候选</small></span>
           </button>
         </nav>
-        <header className="wizard-heading">
+        <header className="wizard-heading" hidden inert>
           <h2 id="wizard-title" tabIndex={-1}>准备数据</h2>
           <p id="wizard-goal" className="sub">连接本机采集服务或导入授权 CSV，核对来源、日期与数量，并按需补充数据。</p>
           <p id="wizard-status" className="wizard-status" role="status" aria-live="polite" />
@@ -114,7 +121,7 @@ const SelectionWorkbench = () => {
               <div id="coverage-summary" className="coverage-summary" />
               <details className="data-help" id="supplement-panel">
                 <summary>按商品 ID 补数 · 字段覆盖率 · 三平台手工证据</summary>
-                <p className="subtle">对已载入商品按产品 ID（其次完整链接）补录评价、同口径销量、3–7日序列与内容线索；佣金已停用，达人数量仅作为原始参考。缺值留空保持 null，不填 0；每次补录需写来源。冲突保留原值并显式报告，换数据/补数后需重新确认筛选。</p>
+                <p className="subtle">对已载入商品按产品 ID（其次完整链接）补录评价、同口径销量、3–7日序列与内容线索；佣金已停用，达人数量仅作为原始参考。缺值留空，不填 0；每次补录需写来源。冲突保留原值并显式报告，补录后推荐将更新。</p>
                 <form id="supplement-form" className="supplement-form">
                   <div className="field"><label htmlFor="supp-product">补录商品（产品 ID）</label><select id="supp-product" /><button id="v03-product-open" type="button" className="btn small">选品证据与客户报价</button></div>
                   <div className="row">
@@ -131,7 +138,7 @@ const SelectionWorkbench = () => {
                   </div>
                   <div className="field"><label htmlFor="supp-heat">内容热度 / 视频数说明</label><input id="supp-heat" placeholder="留空不改" /></div>
                   <div className="field"><label htmlFor="supp-source">补录来源说明（必填）</label><input id="supp-source" maxLength={120} placeholder="如：虚构百应补录 / 人工授权 CSV" /></div>
-                  <div className="controls"><button className="btn primary small" type="submit">应用补录并重新确认</button></div>
+                  <div className="controls"><button className="btn primary small" type="submit">保存补录并更新推荐</button></div>
                   <p id="supp-note" className="note" role="status" />
                   <div id="supp-conflicts" className="supp-conflicts" hidden />
                 </form>
@@ -163,7 +170,7 @@ const SelectionWorkbench = () => {
               </details>
             </details>
 
-            <details className="data-help wizard-verification" id="wizard-verification-help">
+            <details className="data-help wizard-verification" id="wizard-verification-help" hidden inert>
               <summary>帮助与验收说明（终验日志 ZIP 与校验方式）</summary>
               <div className="verification-download">
                 <span className="subtle">终验产物（仅验证日志与覆盖说明，不含业务数据/凭据；ZIP 16,564 字节，SHA256 见下载后校验）：</span>
@@ -382,7 +389,7 @@ const SelectionWorkbench = () => {
           </details>
         </section>
 
-        <footer id="wizard-footer" className="wizard-footer">
+        <footer id="wizard-footer" className="wizard-footer" hidden inert>
           <button id="wizard-back" type="button" className="btn">上一步</button>
           <div className="wizard-footer-right">
             <p id="wizard-footer-note" className="subtle" role="status" aria-live="polite" />
@@ -390,11 +397,13 @@ const SelectionWorkbench = () => {
           </div>
         </footer>
 
-        <footer className="foot"><span>大盘筛选 · 产品洞察 · 选品决策</span><span>导入数据在本页处理，决策保存在当前浏览器</span></footer>
+        <footer className="foot" hidden inert><span>大盘筛选 · 产品洞察 · 选品决策</span><span>导入数据在本页处理，决策保存在当前浏览器</span></footer>
+      </div>
+      </dialog>
 
         <dialog id="library-record-dialog" aria-labelledby="library-record-title">
           <div className="review-head"><div><p className="number mono">选品记录</p><h2 id="library-record-title">个人选品库 / 反馈历史</h2></div><button className="btn ghost" type="button" id="library-record-close">关闭</button></div>
-          <p className="subtle">独立记录面板，不改变当前向导步骤；关闭后回到原步骤，空库也可查看。</p>
+          <p className="subtle">记录保存在当前浏览器。关闭后返回推荐工作台，空库也可查看。</p>
           <p id="record-dialog-status" className="note" role="status" />
           <div className="controls"><button id="record-dialog-export" className="btn small" type="button" disabled>导出决策记录</button></div>
           <div id="record-dialog-list" />
@@ -492,7 +501,6 @@ const SelectionWorkbench = () => {
           <div id="rule-detail-body" className="rule-detail-body" />
         </dialog>
         <noscript>请使用启用了 JavaScript 的浏览器打开选品工作台。</noscript>
-      </main>
       <script
         type="application/json"
         id="base-snapshot"

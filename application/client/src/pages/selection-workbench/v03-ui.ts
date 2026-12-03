@@ -20,7 +20,13 @@ const money=(v:number|null)=>v===null?'待核':v.toFixed(2);
 export function createV03UI(options:{onChange:(item:any,kind?:string)=>void}){
   let db:Record<string,ProductRecord>={};let storageError='';
   try{const value=JSON.parse(localStorage.getItem(STORAGE)||'{}');if(value&&typeof value==='object'&&!Array.isArray(value))db=value;}catch{storageError='v0.3记录读取失败，请先导出备份并检查浏览器存储。';}
-  const keyOf=(item:any)=>JSON.stringify([item.row.sourceKey??'',item.row.productId||item.row.url||item.row.name,item.row.store??'']);
+  const keyOf=(item:any)=>{
+    const row=item.row;
+    // Keep existing ID/link profiles compatible; an anonymous name is not a cross-import identity.
+    let link='';try{const parsed=new URL(row.url);if(['http:','https:'].includes(parsed.protocol)&&!parsed.username&&!parsed.password)link=row.url;}catch{}
+    if(row.productId||link||!row.recommendationBatchId)return JSON.stringify([row.sourceKey??'',row.productId||link||row.name,row.store??'']);
+    return JSON.stringify([row.sourceKey??'','anonymous',row.recommendationBatchId,row.sourceRow??'',row.name??'',row.store??'',row.specRaw??'']);
+  };
   const get=(item:any):RecordV03=>{
     const product=db[keyOf(item)];const profile=product?.profiles?.[product.active];
     return profile?.evidence?profile:{evidence:emptyEvidence(),quote:null,updatedAt:''};
