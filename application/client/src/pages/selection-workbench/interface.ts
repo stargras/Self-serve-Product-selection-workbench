@@ -4,6 +4,7 @@ import { Engine } from './engine';
 import { SelectionStrategy, ANALYSIS_FIELDS, STRATEGY_DIMENSIONS } from './selection-strategy';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { WorkbenchSource } from './data-source';
+import { bindRecommendationBridge, publishRecommendationSnapshot } from './recommendation-bridge';
 import {
   createDefaultConfig, validateConfig, evaluateProducts, evaluateProduct, configFingerprint, configFingerprintShort, workbenchRuleSignature,
   RULE_MODE_LABELS, RULE_VERDICT_LABELS, RULE_STATUS_LABELS, RULE_VERDICT_ORDER,
@@ -39,6 +40,10 @@ export function initWorkbench(): () => void {
 const $ = (id: string): any => document.getElementById(id);
 // HMR/重挂载防护：所有静态元素监听经此注册并绑定 signal，destroy 时一次 abort 全部移除，避免旧 state 闭包在新页面按钮上叠加触发。
 const listenerController = new AbortController();
+let recommendationReady=false;
+let recommendationDataRevision=0;
+let recommendationItems:any[]=[];
+let sourceReady=false;
 const on = (el: any, type: string, fn: any, opts?: boolean | AddEventListenerOptions): void => {
   if(!el)return;
   if(opts === undefined)el.addEventListener(type, fn, { signal: listenerController.signal });
@@ -66,6 +71,7 @@ const v03=createV03UI({onChange:(item,kind)=>{
     }
   }
   renderOutput();renderWizard();if($('library-record-dialog')?.open)renderRecordDialog();
+  publishRecommendations();
 }});
 const categories = (): string[] => [...new Set<string>((state.data?.columns.includes('category') ? state.data.rows.map((row:any)=>row.category) : Object.keys(T.BASE)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
 const node=(tag:string,text?:string,cls?:string): any=>{
@@ -147,6 +153,7 @@ function invalidateRuleContext(){
   state.ruleRun=null; state.workJob=null; state.workSummary='';
   $('rule-verdict-stats').hidden=true; $('rule-detail-actions').hidden=true;
   invalidate();
+  publishRecommendations();
 }
 function renderRuleVersion(){
   $('rule-version').textContent='选品逻辑 v0.3 · 线索与风险 → 客户报价 → 盈亏 ROI';
@@ -565,7 +572,7 @@ function valid(){
   return '';
 }
 // 规则分层：基础模式原样返回；潜力股/跟款在基础匹配集上跑有序规则，测款→priority、线索待核→watch，硬淘汰/不可用入明细。
-function applyRuleTiering(items:any[]){
+function applyRuleTiering(items:any[],filterFlagship=true){
   state.ruleRun=null;state.v03Excluded=0;state.flagshipExcluded=0;$('rule-verdict-stats').hidden=true;$('rule-detail-actions').hidden=true;
   // 口径：仅「人工确认并有正式依据的禁入」与用户主动勾选的「排除品牌旗舰店」会移除商品；其余规则只给线索/待核，不淘汰。
   const kept=items.filter(item=>{
@@ -574,7 +581,7 @@ function applyRuleTiering(items:any[]){
     if(e.banConfirmed&&e.banBasis.trim()){state.v03Excluded++;return false;}
     item.flagship=parseFlagship(item.row.flagshipRaw);
     // 旗舰店状态未知（null）保留并标「待核」，不当作非旗舰店。
-    if(state.excludeFlagship&&item.flagship===true){state.flagshipExcluded++;return false;}
+    if(filterFlagship&&state.excludeFlagship&&item.flagship===true){state.flagshipExcluded++;return false;}
     item.v03Clues=cluesFor(item.row);return true;
   });
   // 按规则字段依赖给出缺数提示（只作提示，不改变保留/排除）。
@@ -693,6 +700,9 @@ function showSnapshotRows(){
 }
 function setData(data,message){
   cancelSelection();
+  // Anonymous rows cannot safely be identified across separate imports.
+  if(data){const batchId=crypto.randomUUID();data={...data,rows:data.rows.map(row=>({...row,recommendationBatchId:batchId,recommendationDatasetName:data.name,recommendationDatasetMode:data.mode}))};}
+  recommendationDataRevision+=1;
   const sameSnapshot=data?.mode==='snapshot'&&state.data?.mode==='snapshot'&&data.capturedAt===state.data.capturedAt;
   const cleared=!sameSnapshot&&state.picked.size>0;
   if(!sameSnapshot){
@@ -712,6 +722,7 @@ function setData(data,message){
   });
   renderData();renderDraft();renderGuide();renderOutput();renderSupplementPanel();showFile(cleared?`${message} 已切换数据，自选列表已重置。`:message);note('field-note','');
   if(data?.mode==='snapshot'&&!tags().length&&!state.queue.length)showSnapshotRows();
+  publishRecommendations();
 }
 function nextDataRequest(){
   state.sourceRun?.abort();state.sourceRun=null;
@@ -867,7 +878,7 @@ function loadSnapshot(){
 on($('snapshot-load'), 'click',loadSnapshot);
 on($('demo'), 'click',()=>{nextDataRequest();setData(T.demo(),'已载入虚构样例。可输入「想找最近上新的五金，别太贵」体验追问。');});
 on($('remove'), 'click',()=>{nextDataRequest();setData(null,'已移除商品数据，筛选条件仍可使用。');});
-WorkbenchSource.onChange(ready=>{$('enterprise-load').hidden=!ready;});
+WorkbenchSource.onChange(ready=>{sourceReady=ready;$('enterprise-load').hidden=!ready;publishRecommendations();});
 on($('enterprise-load'), 'click',async()=>{
   const current=nextDataRequest(),controller=new AbortController();
   state.sourceRun=controller;$('enterprise-load').disabled=true;
@@ -946,6 +957,7 @@ on($('review-form'), 'submit',event=>{
   $('export-review').disabled=false;
   $('review-dialog').close();
   renderOutput();
+  publishRecommendations();
   $(state.view==='analysis'?'picked-goods':'goods').querySelector(`[data-review-row="${row.sourceRow}"]`)?.focus();
 });
 function download(text,name){
@@ -1625,9 +1637,9 @@ function restoreDecisions(){
 }
 function decisionInfo(item){
   const {row}=item, source=row.sourceKey||'', url=safeLink(row.url)||'';
-  const key=row.recordId?`snapshot:${row.recordId}`:JSON.stringify([source,url||row.name,url?'':row.store]);
+  const key=row.recordId?`snapshot:${row.recordId}`:url?JSON.stringify([source,url,'']):row.productId?JSON.stringify([source,'product',row.productId]):row.recommendationBatchId?JSON.stringify([source,'anonymous',row.recommendationBatchId,row.sourceRow??'',row.name,row.store??'',row.specRaw??'']):JSON.stringify([source,row.name,row.store]);
   const record=v03.get(item);
-  return {key:key+'|v03|'+(record.evidence.customer||'未指定客户'),name:row.name,source,url,batch:state.data.name,tier:'v0.3',evidence:candidateEvidence(item),customer:record.evidence.customer,version:V03_VERSION};
+  return {key:key+'|v03|'+(record.evidence.customer||'未指定客户'),name:row.name,source,url,batch:state.data?.name??'',tier:'v0.3',evidence:candidateEvidence(item),customer:record.evidence.customer,version:V03_VERSION};
 }
 function openDecision(info,choice?){
   const saved=state.decisions.get(info.key);
@@ -1664,6 +1676,7 @@ on($('decision-delete-yes'), 'click',()=>{
   renderWizard();
   if($('library-record-dialog')?.open)renderRecordDialog();
   if(state.wizardStep===3)renderLibrary();
+  publishRecommendations();
   note('field-note','已删除该商品的决策记录及其历史（仅当前商品，其他商品与五维记录不受影响）。');
 });
 on($('decision-form'), 'submit',event=>{
@@ -1695,6 +1708,7 @@ on($('decision-form'), 'submit',event=>{
   dlg.close();renderWizard();
   if($('library-record-dialog')?.open)renderRecordDialog();
   if(state.wizardStep===3)renderStep3();else renderOutput();
+  publishRecommendations();
 });
 // 五维精筛：规则初评分只读，运营填写最终评分（0–100 或留空待核）与逐维证据，仅存当前浏览器。
 const FIVE_DIM_KEYS:FiveDimKey[]=['demand','differentiation','profit','supply','compliance'];
@@ -2198,7 +2212,8 @@ function syncWizard(){
   state.wizardStep=step;
   state.view=deriveView(step);
   $('input-view').hidden=false;
-  const activeIds=new Set(WIZARD_PANEL_MAP[step]??[]);
+  // The old views stay mounted for their handlers; the data dialog only exposes preparation.
+  const activeIds=new Set($('workbench-data-dialog')?['wb-step-1']:(WIZARD_PANEL_MAP[step]??[]));
   WIZARD_ALL_PANELS.forEach((id:string)=>{
     const panel=$(id);
     const active=activeIds.has(id);
@@ -2472,9 +2487,71 @@ function renderOutput(stale=false){
   if(!$('more').hidden)$('more').textContent=`显示更多（已显示 ${shown} / ${r.items.length} 条）`;
 }
 on($('more'), 'click',()=>{state.shown+=12;renderOutput();});
+
+function recommendationIdentity(row:any):string {
+  return JSON.stringify([row.recordId??'',row.sourceKey??row.source??'',row.productId??'',row.url??'',row.store??'',row.productId||row.url?'':row.name??'']);
+}
+function publishRecommendations():void {
+  if(!recommendationReady)return;
+  const rows=state.data?.rows??[];
+  // Cards do not depend on the hidden legacy filter form. The new UI owns flagship filtering.
+  recommendationItems=applyRuleTiering(rows.map(row=>({row})),false).map(item=>{
+    const record=v03.get(item),review=state.reviews.get(item.row.sourceRow);
+    return {...item,recommendationDataRevision,
+      customerEvidence:structuredClone(record.evidence),quoteSummary:v03.summary(item),
+      review:review?{status:review.status,text:review.text,checks:[...review.checks]}:null,
+      savedDecision:state.decisions.get(decisionInfo(item).key)??null,
+    };
+  });
+  publishRecommendationSnapshot({data:state.data,items:recommendationItems,categories:categories(),sourceReady});
+}
+function currentRecommendationItem(item:any):any|null {
+  if(!state.data||!item?.row||item.recommendationDataRevision!==recommendationDataRevision)return null;
+  const identity=recommendationIdentity(item.row);
+  return recommendationItems.find(current=>recommendationIdentity(current.row)===identity&&current.row.sourceRow===item.row.sourceRow)??null;
+}
+function pickRecommendationItem(item:any):void {
+  const key=chartID(item),previous=state.picked.get(key);
+  state.picked.set(key,{...previous,...item,pickedFilters:previous?.pickedFilters??[],pickedQuery:previous?.pickedQuery??blank()});
+  state.pickedResult={type:'picked',items:orderedItems([...state.picked.values()])};
+  state.workJob=null;state.workSummary='';
+  renderWizard();
+}
+function openRecommendationData(mode:'collect'|'csv'='csv'):void {
+  setDataSourceMode(mode);
+  state.wizardStep=1;syncWizard();renderSupplementPanel();
+  const dialog=$('workbench-data-dialog');
+  if(dialog&&!dialog.open)dialog.showModal();
+}
+function openRecommendationHistory():void {
+  renderRecordDialog();
+  const dialog=$('library-record-dialog');if(!dialog.open)dialog.showModal();
+}
+function openRecommendationEvidence(request:any,section:'evidence'|'quote'='evidence'):boolean {
+  const item=currentRecommendationItem(request);if(!item)return false;
+  v03.open(item,section);return true;
+}
+function openRecommendationReview(request:any):boolean {
+  const item=currentRecommendationItem(request);if(!item)return false;
+  // The existing review-change callback and decision guard share the picked product identity.
+  pickRecommendationItem(item);openReview(item.row);return true;
+}
+function openRecommendationDecision(request:any,choice?:string):boolean {
+  const item=currentRecommendationItem(request);if(!item||choice&&!V03_STATES.some(status=>status===choice))return false;
+  pickRecommendationItem(item);openDecision(decisionInfo(item),choice);return true;
+}
+
 restoreDecisions();restoreFiveDim();restoreProfitReports();renderDraft();renderGuide();renderData();renderOutput();renderRuleVersion();setDataSourceMode('csv');setRequirementMode('manual');syncWizard();
+const unbindRecommendationBridge=bindRecommendationBridge({
+  openData:openRecommendationData,openHistory:openRecommendationHistory,
+  openEvidence:openRecommendationEvidence,openReview:openRecommendationReview,openDecision:openRecommendationDecision,
+});
+recommendationReady=true;publishRecommendations();
 
 return function destroy(): void {
+  recommendationReady=false;
+  WorkbenchSource.onChange(()=>{});
+  unbindRecommendationBridge();
   if(starFrame)cancelAnimationFrame(starFrame);
   starObserver?.disconnect();
   if(!supportsResizeObserver)window.removeEventListener('resize',queueStarDraw);
