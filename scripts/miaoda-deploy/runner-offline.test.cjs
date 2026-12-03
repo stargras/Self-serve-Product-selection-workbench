@@ -371,3 +371,56 @@ test('verification uses manifest minimum count and preserves ignore-scripts/type
     await assert.rejects(() => f.d.verify(), /至少144项/);
   } finally { f.d.close(); }
 });
+
+test('failed regression run preserves early TAP errors and full redacted output instead of a misleading tail', async t => {
+  const f = fixture(t);
+  try {
+    await f.d.prepare({ name: 'Fixture', email: 'fixture@example.invalid' });
+    const token = randomUUID(); f.d.secrets.push(token);
+    const stdout = [
+      'TAP version 13', '# TypeError: transform mode is unavailable', '# at stripTypeScriptTypes (node:module:110:3)',
+      '# Subtest: bridge module', 'not ok 1 - bridge module', '  ---',
+      "  location: 'tests/collector/recommendation-bridge.test.ts:1:1'",
+      `  error: 'transform mode is unavailable ${token}'`, '  code: ERR_INVALID_ARG_VALUE',
+      '  stack: |-', '    TypeError: transform mode is unavailable', '        at bridge.fixture.ts:12:4', '  ...',
+      '# Subtest: wizard module', 'not ok 2 - wizard module', '  ---',
+      "  location: 'tests/collector/wizard-layout.test.ts:1:1'", "  error: 'test failed'", '  ...',
+      ...Array.from({ length: 500 }, (_, i) => `ok ${i + 3} - passing test with padding that pushes the failures out of the old 6000-character tail`),
+      '# tests 136', '# pass 134', '# fail 2', '# FULL_STDOUT_END',
+    ].join('\n') + '\n';
+    const stderr = `nonempty stderr warning ${token} https://example.invalid/private\nFULL_STDERR_END\n`;
+    const calls = [];
+    f.d.runCommand = async (exe, args, opts) => {
+      calls.push({ exe, args });
+      if (exe === 'git') return R.runProcess(exe, args, opts);
+      if (exe === process.execPath) return { code: 1, stdout, stderr };
+      assert.equal(exe, 'npm'); return { code: 0, stdout: '', stderr: '' };
+    };
+    let failure;
+    await assert.rejects(() => f.d.verify(), error => { failure = error; return /not ok 1 - bridge module/.test(error.message); });
+    for (const text of ['not ok 2 - wizard module', 'location:', 'transform mode is unavailable', 'stack:', 'bridge.fixture.ts:12:4']) assert.ok(failure.message.includes(text), text);
+    assert.ok(!failure.message.includes(token));
+    assert.equal(path.dirname(failure.diagnosticFile), f.d.runDir);
+    assert.ok(failure.message.includes(failure.diagnosticFile));
+    const logged = fs.readFileSync(failure.diagnosticFile, 'utf8');
+    for (const text of ['TAP version 13', '# FULL_STDOUT_END', 'nonempty stderr warning', 'FULL_STDERR_END']) assert.ok(logged.includes(text), text);
+    assert.ok(!logged.includes(token)); assert.ok(!logged.includes('https://example.invalid/private'));
+    assert.equal(fs.statSync(failure.diagnosticFile).mode & 0o777, 0o600);
+    assert.equal(f.d.state.phase, 'prepared');
+    assert.ok(!calls.some(c => c.args.includes('build:prod') || ['commit', 'push'].includes(c.args[0])));
+    assert.equal(git(f.remote, ['rev-parse', `refs/heads/${R.BRANCH}`]), f.base);
+  } finally { f.d.close(); }
+});
+
+test('full test log capture cannot be enabled for sensitive CLI or Git commands', async t => {
+  const f = fixture(t);
+  try {
+    let invoked = false;
+    f.d.runCommand = async () => { invoked = true; throw new Error('must be rejected before execution'); };
+    for (const [exe, args, sensitive] of [['lark-cli', ['apps', '+get'], true], ['git', ['ls-remote', 'origin'], false], [process.execPath, ['--test', 'fixture.test.cjs'], true]]) {
+      await assert.rejects(() => f.d.command('restricted', exe, args, { sensitive, captureTestLog: true }), /禁止用于 CLI 或 Git/);
+    }
+    assert.equal(invoked, false);
+    assert.equal(fs.readdirSync(f.d.runDir).filter(name => name.startsWith('application-tests-')).length, 0);
+  } finally { f.d.close(); }
+});

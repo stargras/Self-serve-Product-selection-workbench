@@ -21,13 +21,19 @@ jobs:
       fail-fast: false
       matrix:
         suite: [application, collector, deployment]
+        node-version: ['24.22.3']
+        include:
+          - suite: application
+            node-version: '26.14.0'
+          - suite: deployment
+            node-version: '26.14.0'
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
+          node-version: ${{ matrix.node-version }}
           package-manager-cache: false
       # Existing tests use Node built-ins. No platform login or npm lifecycle scripts.
       - run: node scripts/test.mjs ${{ matrix.suite }}

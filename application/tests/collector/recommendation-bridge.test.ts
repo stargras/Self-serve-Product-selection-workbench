@@ -42,10 +42,10 @@ test('bridge routes actions to the current owner and ignores stale engine cleanu
 const source = readFileSync(new URL('../../client/src/pages/selection-workbench/interface.ts', import.meta.url), 'utf8');
 const helperStart = source.indexOf('function recommendationIdentity(');
 const helperEnd = source.indexOf('\nrestoreDecisions();', helperStart);
-const helperCode = stripTypeScriptTypes(source.slice(helperStart, helperEnd), { mode: 'transform' });
+const helperCode = stripTypeScriptTypes(source.slice(helperStart, helperEnd), { mode: 'strip' });
 const rulesStart = source.indexOf('function applyRuleTiering(');
 const rulesEnd = source.indexOf('async function runFilters(', rulesStart);
-const ruleCode = stripTypeScriptTypes(source.slice(rulesStart, rulesEnd), { mode: 'transform' });
+const ruleCode = stripTypeScriptTypes(source.slice(rulesStart, rulesEnd), { mode: 'strip' });
 
 function harness() {
   const a = { productId: 'A', name: '待核商品', sourceKey: '罗盘', sourceRow: 1, flagshipRaw: true };

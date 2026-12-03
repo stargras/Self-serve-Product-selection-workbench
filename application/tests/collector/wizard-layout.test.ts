@@ -19,7 +19,7 @@ function productionBlock(start: string, end: string): string {
   const from = source.indexOf(start);
   const to = source.indexOf(end, from + start.length);
   assert.ok(from >= 0 && to > from, `Production navigation block not found: ${start}`);
-  return stripTypeScriptTypes(source.slice(from, to), { mode: 'transform' });
+  return stripTypeScriptTypes(source.slice(from, to), { mode: 'strip' });
 }
 
 // Keep the actual panel mapping, snapshot, navigation rendering, gates and filter

@@ -46,6 +46,28 @@ function redact(value, secrets = []) {
   return text.replace(/https?:\/\/[^\s<>"']+/gi, '[URL已隐藏]')
     .replace(/((?:access[_-]?token|refresh[_-]?token|authorization|password|secret)\s*[:=]\s*)[^\s,;]+/gi, '$1[已隐藏]');
 }
+function testFailureSummary(stdout, stderr) {
+  const lines = String(stdout ?? '').split('\n'), blocks = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*not ok\b/.test(lines[i])) continue;
+    let start = i;
+    // Node reports a failed test module's import exception in preceding TAP comments.
+    while (start > 0 && i - start < 70 && /^\s*(?:#|$)/.test(lines[start - 1])) start--;
+    const details = [lines.slice(start, i + 1).join('\n').slice(-6000)];
+    for (let j = i + 1; j < lines.length; j++) {
+      if (/^\s*(?:\.\.\.|(?:not )?ok\s+\d+|# Subtest:|1\.\.\d+)/.test(lines[j])) break;
+      const field = lines[j].match(/^(\s+)(?:error|location|failureType|code|stack|cause|exitCode|signal):/);
+      if (!field) continue;
+      const fieldLines = [lines[j]], indent = field[1].length;
+      while (j + 1 < lines.length && lines[j + 1].trim() && /^\s*/.exec(lines[j + 1])[0].length > indent) fieldLines.push(lines[++j]);
+      const text = fieldLines.join('\n');
+      details.push(text.length <= 3000 ? text : text.slice(0, 2200) + '\n  …（完整内容见日志）\n' + text.slice(-800));
+    }
+    blocks.push(details.join('\n'));
+  }
+  if (!blocks.length) return [stdout, stderr].filter(Boolean).join('\n').slice(-6000);
+  return blocks.slice(0, 6).join('\n\n').slice(0, 18000) + (blocks.length > 6 ? `\n另有 ${blocks.length - 6} 个失败条目，见完整日志。` : '');
+}
 function cliErrorFields(payload) {
   const error = payload?.error;
   if (!error || typeof error !== 'object') return {};
@@ -199,17 +221,28 @@ class Deployment {
     fs.renameSync(temp, file);
   }
   async command(label, executable, args, options = {}) {
+    if (options.captureTestLog && (options.sensitive || executable !== process.execPath || !args.includes('--test'))) throw new Stop('完整诊断日志仅允许非敏感 Node 回归测试命令，禁止用于 CLI 或 Git。');
     this.log(label);
     const pulse = setInterval(() => this.log(`${label}：仍在执行…`), 30000);
     let result;
     try { result = await this.runCommand(executable, args, { cwd: this.repo && fs.existsSync(this.repo) ? this.repo : this.runDir, env: { ...process.env, ...this.remoteEnv, GIT_TERMINAL_PROMPT: '0' }, ...options }); }
     finally { clearInterval(pulse); }
+    let diagnosticFile;
+    if (options.captureTestLog) {
+      if (!this.runDir) throw new Stop('缺少隔离运行目录，无法安全保存测试诊断日志。');
+      diagnosticFile = path.join(this.runDir, `application-tests-${this.now()}-${crypto.randomBytes(4).toString('hex')}.log`);
+      const output = `Node ${process.versions.node}\nExit ${result.code}\n\nSTDOUT\n${result.stdout ?? ''}\n\nSTDERR\n${result.stderr ?? ''}\n`;
+      fs.writeFileSync(diagnosticFile, redact(output, this.secrets), { mode: 0o600, flag: 'wx' });
+      this.lastTestLogFile = diagnosticFile;
+      this.log(`完整测试日志（已隐藏敏感值）：${diagnosticFile}`);
+    }
     if (result.code !== 0) {
       const fields = options.sensitive ? { ...parseCliFailure(result.stdout), ...parseCliFailure(result.stderr) } : {};
-      const details = options.sensitive ? cliFailureMessage(fields) : redact(result.stderr || result.stdout, this.secrets).slice(-6000);
-      const error = new Stop(`${label}失败（exit ${result.code}）。${details ? '\n' + details : ''}`);
+      const details = options.sensitive ? cliFailureMessage(fields) : options.captureTestLog ? redact(testFailureSummary(result.stdout, result.stderr), this.secrets) : redact(result.stderr || result.stdout, this.secrets).slice(-6000);
+      const error = new Stop(`${label}失败（exit ${result.code}）。${details ? '\n' + details : ''}${diagnosticFile ? `\n完整测试日志：${diagnosticFile}` : ''}`);
       error.commandExitCode = result.code;
       error.cliError = fields;
+      if (diagnosticFile) error.diagnosticFile = diagnosticFile;
       error.gitAuthenticationFailure = executable === 'git' && /authentication failed|(?:HTTP|error|returned)[^\n]*(?:401|403)|could not read (?:Username|Password)|credential helper|token[^\n]*expired/i.test(result.stderr || result.stdout);
       throw error;
     }
@@ -491,11 +524,11 @@ class Deployment {
     await this.command('执行项目类型检查', 'npm', ['run', 'type:check'], { timeout: 900000, logOutput: true });
     const tests = ['tests/collector', 'tests/selection-rules'].flatMap(dir => fs.readdirSync(path.join(this.repo, dir)).filter(name => /\.test\.(?:mjs|ts)$/.test(name)).map(name => `${dir}/${name}`)).sort();
     if (tests.length < 16) throw new Stop('测试文件不完整，无法执行本次已审核测试。');
-    const output = await this.command('运行选品与采集回归测试', process.execPath, ['--import', './tests/collector/register.mjs', '--test', '--test-reporter=tap', ...tests], { timeout: 300000, logOutput: true });
+    const output = await this.command('运行选品与采集回归测试', process.execPath, ['--import', './tests/collector/register.mjs', '--test', '--test-reporter=tap', ...tests], { timeout: 300000, logOutput: true, captureTestLog: true });
     const count = Number(output.match(/^# tests (\d+)\s*$/m)?.[1]);
     const passed = Number(output.match(/^# pass (\d+)\s*$/m)?.[1]);
     const failed = Number(output.match(/^# fail (\d+)\s*$/m)?.[1]);
-    if (!(count >= this.bundle.manifest.minimumTests && passed === count && failed === 0)) throw new Stop(`未确认至少${this.bundle.manifest.minimumTests}项测试全部通过，停止发布。`);
+    if (!(count >= this.bundle.manifest.minimumTests && passed === count && failed === 0)) throw new Stop(`未确认至少${this.bundle.manifest.minimumTests}项测试全部通过，停止发布。\n完整测试日志：${this.lastTestLogFile}`);
     await this.command('构建当前妙搭工程', 'npm', ['run', 'build:prod'], { timeout: 1800000, logOutput: true });
     await this.assertScope();
     for (const f of this.state.mergedFiles) if (gitBlob(fs.readFileSync(path.join(this.repo, f.path))) !== f.blob) throw new Stop(`安装或构建修改了已合并源码：${f.path}`);
@@ -620,5 +653,5 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   return 0;
 }
 
-module.exports = { APP_ID, BRANCH, BASE, BASE_TREE, PUBLISHED_BASELINES, REVIEWED_EDITOR_CHANGES, MANIFEST_SHA256, MINIMUM_TESTS, REASON, REMOTE_ALIAS, Stop, hash, gitBlob, redact, safeHttps, parseJsonEnvelope, cliErrorFields, parseCliFailure, releaseDetails, decideRelease, parseArgs, expectedPlatformHead, help, allowedBusinessPath, allowedPatchPath, loadBundle, runProcess, Deployment, main };
+module.exports = { APP_ID, BRANCH, BASE, BASE_TREE, PUBLISHED_BASELINES, REVIEWED_EDITOR_CHANGES, MANIFEST_SHA256, MINIMUM_TESTS, REASON, REMOTE_ALIAS, Stop, hash, gitBlob, redact, testFailureSummary, safeHttps, parseJsonEnvelope, cliErrorFields, parseCliFailure, releaseDetails, decideRelease, parseArgs, expectedPlatformHead, help, allowedBusinessPath, allowedPatchPath, loadBundle, runProcess, Deployment, main };
 if (require.main === module) main().then(code => { process.exitCode = code; }).catch(error => { console.error(`停止：${redact(error.message)}`); process.exitCode = error.exitCode ?? 1; });
