@@ -10,34 +10,36 @@ const hit = (overrides: Parameters<typeof makeProduct>[0]) =>
     config,
   );
 
-test('跟款基线测款，今/昨 0.8 通过、低于 0.8 回落淘汰', () => {
+test('跟款基线测款，今/昨 0.8 通过、低于 0.8 回落只作线索进观察（v0.7）', () => {
   assert.equal(hit({}).verdict, 'trial');
   assert.equal(hit({ todayMid: 800 }).verdict, 'trial');
   const pullback = hit({ todayMid: 700 });
-  assert.equal(pullback.verdict, 'reject');
-  assert.equal(pullback.failedRule?.code, 'pullback');
+  assert.equal(pullback.verdict, 'watch');
+  assert.equal(pullback.failedRule, null);
+  assert.ok(pullback.pendingChecks.some((text) => text.includes('回落')));
 });
 
-test('跟款达人 10/11/30/31 分档', () => {
+test('跟款达人 10/11/30/31 分档；31 只作线索进观察（v0.7）', () => {
   assert.equal(hit({ influencer: 10 }).verdict, 'trial');
   assert.equal(hit({ influencer: 11 }).verdict, 'watch');
   assert.equal(hit({ influencer: 30 }).verdict, 'watch');
   const over = hit({ influencer: 31 });
-  assert.equal(over.verdict, 'reject');
-  assert.equal(over.failedRule?.code, 'influencer');
+  assert.equal(over.verdict, 'watch');
+  assert.equal(over.failedRule, null);
 });
 
-test('昨日低于跟款分界：淘汰且首因为进入条件，独立建议切回潜力股（不进观察候选）', () => {
+test('昨日低于跟款分界：不硬淘汰，只作线索并建议切回潜力股（v0.7）', () => {
   const result = hit({ yesterdayMid: 500, todayMid: 600 });
-  assert.equal(result.verdict, 'reject');
-  assert.equal(result.failedRule?.code, 'modeEntry');
+  assert.equal(result.failedRule, null);
+  assert.equal(result.verdict, 'watch');
   assert.equal(result.suggestSwitch, 'potential');
+  assert.ok(result.pendingChecks.some((text) => text.includes('潜力股')));
 });
 
-test('跟款模式下昨日未达门槛的家电商品，首因仍是模式进入条件而非家电好评', () => {
+test('跟款模式下昨日未达门槛的家电商品：不淘汰，线索与切换建议并存（v0.7）', () => {
   const result = hit({ name: '滚筒洗衣机', categoryName: '家用电器', reviewRaw: '89%', yesterdayMid: 100, todayMid: 120 });
-  assert.equal(result.verdict, 'reject');
-  assert.equal(result.failedRule?.code, 'modeEntry');
+  assert.equal(result.failedRule, null);
+  assert.equal(result.verdict, 'watch');
   assert.equal(result.suggestSwitch, 'potential');
 });
 
@@ -49,10 +51,13 @@ test('跟款缺 3–7 日序列时需求分为 null，不宣称持续增长', ()
   assert.notEqual(withSeries.fiveDim.scores.demand, null);
 });
 
-test('跟款沿用共享门槛：佣金不足淘汰、家电好评不足淘汰', () => {
-  assert.equal(hit({ commissionRaw: '29.9%' }).failedRule?.code, 'commission');
+test('跟款沿用共享门槛：佣金不足只作线索；家电好评不足只作线索（v0.7，均不硬淘汰）', () => {
+  const lowCommission = hit({ commissionRaw: '29.9%' });
+  assert.equal(lowCommission.failedRule, null);
+  assert.equal(lowCommission.verdict, 'watch');
   const appliance = hit({ name: '滚筒洗衣机', categoryName: '家用电器', reviewRaw: '89%' });
-  assert.equal(appliance.failedRule?.code, 'applianceReview');
+  assert.equal(appliance.failedRule, null);
+  assert.equal(appliance.verdict, 'watch');
 });
 
 test('缺拿货价时跟款利润分为 null，不编造', () => {

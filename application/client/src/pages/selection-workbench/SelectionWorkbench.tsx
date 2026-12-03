@@ -45,26 +45,18 @@ const SelectionWorkbench = () => {
           </div>
         </header>
 
-        <nav id="wizard-top" className="wizard-top" aria-label="选品五步流程">
+        <nav id="wizard-top" className="wizard-top" aria-label="选品三步流程">
           <button type="button" className="wizard-tab" id="wizard-tab-1" data-step="1" aria-current="step">
             <span className="wizard-tab-index">1</span>
             <span className="wizard-tab-text"><b>准备数据</b><small id="wizard-tab-state-1">待载入数据</small></span>
           </button>
           <button type="button" className="wizard-tab" id="wizard-tab-2" data-step="2">
             <span className="wizard-tab-index">2</span>
-            <span className="wizard-tab-text"><b>明确需求</b><small id="wizard-tab-state-2">待生成候选</small></span>
+            <span className="wizard-tab-text"><b>挑选候选</b><small id="wizard-tab-state-2">待生成候选</small></span>
           </button>
           <button type="button" className="wizard-tab" id="wizard-tab-3" data-step="3">
             <span className="wizard-tab-index">3</span>
-            <span className="wizard-tab-text"><b>挑选候选</b><small id="wizard-tab-state-3">待勾选候选</small></span>
-          </button>
-          <button type="button" className="wizard-tab" id="wizard-tab-4" data-step="4">
-            <span className="wizard-tab-index">4</span>
-            <span className="wizard-tab-text"><b>深挖自检</b><small id="wizard-tab-state-4">前置：先勾选候选</small></span>
-          </button>
-          <button type="button" className="wizard-tab" id="wizard-tab-5" data-step="5">
-            <span className="wizard-tab-index">5</span>
-            <span className="wizard-tab-text"><b>保存决定</b><small id="wizard-tab-state-5">待保存决定</small></span>
+            <span className="wizard-tab-text"><b>深挖与决定</b><small id="wizard-tab-state-3">前置：先勾选候选</small></span>
           </button>
         </nav>
         <header className="wizard-heading">
@@ -219,6 +211,7 @@ const SelectionWorkbench = () => {
                       <div className="field"><div className="field-top"><label htmlFor="decision">原表决策</label><span className="mark" id="mark-decision" /></div><select id="decision"><option value="">状态不限</option><option value="picked">原表已选中</option><option value="rejected">原表未选中</option><option value="pending">原表未填写</option><option value="other">原表其他状态</option></select></div>
                       <div className="field"><div className="field-top"><label htmlFor="store">店铺名称含</label><span className="mark" id="mark-store" /></div><input id="store" maxLength={80} placeholder="店铺名称关键词" /></div>
                     </div>
+                    <label className="tick subtle"><input type="checkbox" id="excludeFlagship" /><span>排除品牌旗舰店商品（旗舰店状态未识别的商品会保留并标「待核」）。</span></label>
                     <label className="tick subtle"><input type="checkbox" id="includeBand" /><span>将完整落入目标客单价的商品区间列为「待核价候选」。原始筛选价带仅作备注。</span></label>
                     <p className="subtle">视频指标按区间下限确认达标；标为近 1 天的数据不参与近 7 天筛选。选品日期和上架时间分别筛选。</p>
                   </details>
@@ -252,7 +245,7 @@ const SelectionWorkbench = () => {
                 <div className="section-title"><span className="number mono">02+</span><h2 id="rule-mode-title">选品规则模式</h2></div>
                 <span id="rule-version" className="pill" />
               </header>
-              <p className="sub">目标：选出值得让客户报价的商品。潜力/跟款只保留观察视角；佣金、销量倍数、销量下限、好评率、达人数量均不再用于自动淘汰。正式禁入须人工核实依据。</p>
+              <p className="sub">目标：选出值得让客户报价的商品。潜力/跟款只保留观察视角；排除词、家电好评线、昨日分界、佣金、销量倍数、销量下限、好评率、达人数量均只作线索或待核提示，不自动淘汰；缺哪项数据只影响依赖它的判断。仅人工核实并有正式依据的禁入会被排除。</p>
               <div id="rule-mode-tabs" className="rule-mode-tabs" role="tablist" aria-label="选品规则模式">
                 <button type="button" role="tab" id="rule-tab-basic" className="btn" data-rule-mode="basic" aria-pressed="true">基础筛选</button>
                 <button type="button" role="tab" id="rule-tab-potential" className="btn" data-rule-mode="potential" aria-pressed="false">潜力线索</button>
@@ -278,12 +271,12 @@ const SelectionWorkbench = () => {
             </section>
           </section>
 
-          <section id="wb-step-3" className="wizard-panel" data-wizard-step="3" aria-labelledby="wizard-title" hidden inert>
+          <section id="wb-step-3-candidates" className="wizard-subpanel" aria-labelledby="wizard-title">
             <section className="results reveal" aria-labelledby="result-title">
               <header className="section-head"><div className="number mono">03</div><h2 id="result-title">筛选候选</h2><span id="count" className="pill">等待筛选</span></header>
               <div id="rule-verdict-stats" className="result-stats" hidden />
               <div className="controls" id="rule-detail-actions" hidden>
-                <button type="button" id="rule-show-reject" className="btn small">查看淘汰明细</button>
+                <button type="button" id="rule-show-reject" className="btn small">查看线索明细</button>
                 <button type="button" id="rule-show-unavailable" className="btn small">查看数据不可用明细</button>
               </div>
               <p id="result-summary" className="sub" role="status">生成候选后查看线索、风险与待报价证据。</p>
@@ -296,7 +289,7 @@ const SelectionWorkbench = () => {
           </section>
         </div>
 
-        <section id="output-view" className="wizard-panel" data-wizard-step="4" aria-labelledby="output-title" hidden inert>
+        <section id="output-view" className="wizard-panel" data-wizard-step="3" aria-labelledby="output-title" hidden inert>
           <header className="section-head"><div className="section-title"><h2 id="output-title" tabIndex={-1}>产品洞察</h2></div><div className="controls"><button id="back-input" className="btn small" type="button">返回候选</button><button id="export-review" className="btn small" type="button" disabled>导出自检记录</button></div></header>
           <p className="subtle wizard-task-order">选品证据 → 客户报价与盈亏ROI → 六项自检。未报价不判断利润通过，计算结果不自动批准上线。</p>
           <p id="output-summary" className="sub" role="status" />
@@ -377,7 +370,7 @@ const SelectionWorkbench = () => {
           </details>
         </section>
 
-        <section id="library-view" className="wizard-panel" data-wizard-step="5" aria-labelledby="library-title" hidden inert>
+        <section id="library-view" className="wizard-panel wizard-subpanel" data-wizard-step="3" aria-labelledby="library-title" hidden inert>
           <header className="section-head"><h2 id="library-title" tabIndex={-1}>保存决定</h2><button id="export-decisions" className="btn small" type="button" disabled>导出决策记录</button></header>
           <p className="subtle">按当前客户记录候选、待报价、待复核、已报价待算 ROI、可上线或暂不做。六档采用v0.3建议状态；可上线需要有效报价与六项自检，运营最终确认。</p>
           <div id="decision-workbench" />

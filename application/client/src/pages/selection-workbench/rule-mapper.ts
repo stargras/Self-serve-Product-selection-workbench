@@ -25,6 +25,7 @@ export interface WorkbenchRuleRow {
   positiveRateRawSource?: string;
   influencerRaw?: string;
   influencerRawSource?: string;
+  flagshipRaw?: string;
   qty24h?: { lo: number; hi: number } | null;
   previous24h?: { lo: number; hi: number } | null;
   todaySupplementRaw?: string;
@@ -55,6 +56,14 @@ function parseCount(raw: string | undefined): number | null {
   if (!/^\d+$/.test(text)) return null;
   const value = Number(text);
   return Number.isFinite(value) ? value : null;
+}
+
+// 旗舰店：只认明确的是/否；空或无法识别返回 null（界面标「待核」），绝不默认为非旗舰。
+export function parseFlagship(raw: string | undefined): boolean | null {
+  const text = String(raw ?? '').normalize('NFKC').trim();
+  if (['是', 'true', '1', 'Y', 'y', '旗舰店'].includes(text)) return true;
+  if (['否', 'false', '0', 'N', 'n', '非旗舰店'].includes(text)) return false;
+  return null;
 }
 
 function parseSeries(raw: string | undefined): number[] | null {
@@ -113,6 +122,8 @@ export function mapRowToRuleProduct(
     influencerSource: row.influencerRaw
       ? sourceLabel(row, row.influencerRawSource, '百应（在售达人字段待确认）')
       : '',
+    isFlagship: parseFlagship(row.flagshipRaw),
+    flagshipSource: row.flagshipRaw ? sourceLabel(row, undefined, 'CSV') : '',
     today: sales.today,
     yesterday: sales.yesterday,
     series3to7: parseSeries(row.seriesRaw),

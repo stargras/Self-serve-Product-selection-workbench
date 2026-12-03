@@ -16,7 +16,7 @@ export function compareRanges(today:Range|null,yesterday:Range|null,aligned:bool
   if(!aligned)return '时间窗口未校齐，未结束的今日不与昨日全天比较。';
   if(today.lo<=yesterday.hi&&yesterday.lo<=today.hi)return '今昨区间重叠，不能确认增幅；不取中值。';
   if(today.lo>yesterday.hi)return yesterday.hi===0?'从零出现成交，需结合低基数与卖点核实。':`今区间整体高于昨区间；最低可确认倍数 ${(today.lo/yesterday.hi).toFixed(2)}，仅为线索。`;
-  return '今区间整体低于昨区间；回落线索，交运营复核，不自动淘汰。';
+  return '今区间整体低于昨区间；回落线索，交运营复核。';
 }
 export function cluesFor(row:any):{signals:string[];risks:string[];review:string} {
   const signals:string[]=[];
@@ -34,7 +34,7 @@ export function cluesFor(row:any):{signals:string[];risks:string[];review:string
   if(/食品|儿童|电器|家电|美妆|护肤/.test(text))risks.push('需资质确认：交专业负责人核对，关键词命中不等于已具备资质。');
   if(/玻璃|陶瓷|瓷|液体|精油|香水|洗发水|沐浴露|洗衣液|镜子|异形/.test(text))risks.push('履约风险：报价时确认包装、货损和客户承接能力，可由客户提出例外。');
   risks.push('明确禁入：必须有正式依据并经人工确认；不使用“五黑”等未定义词自动判定。','客户不适配：按当前客户类目、价格带记录，不设公司统一线。');
-  return {signals,risks,review:row.positiveRateRaw?`好评率 ${row.positiveRateRaw}，仅作提示，不套85/90淘汰线；样本量与同款评价适用性待核。`:'无评价数据（是否确无评价待核）；新品不因缺评价淘汰。'};
+  return {signals,risks,review:row.positiveRateRaw?`好评率 ${row.positiveRateRaw}，仅作提示，不作淘汰依据；样本量与同款评价适用性待核。`:'无评价数据（是否确无评价待核）；新品不因缺评价淘汰。'};
 }
 export function quoteCalculation(q:Quote) {
   const errors:string[]=[];

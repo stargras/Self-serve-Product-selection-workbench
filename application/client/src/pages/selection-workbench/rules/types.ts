@@ -96,6 +96,9 @@ export interface RuleProduct {
   positiveRate: PercentMetric | null;
   influencerCount: number | null;
   influencerSource: string;
+  // 是否品牌旗舰店：true/false 为明确来源；null 表示未知，界面须标「待核」，不得默认为非旗舰。
+  isFlagship: boolean | null;
+  flagshipSource: string;
   today: SalesMetric | null;
   yesterday: SalesMetric | null;
   series3to7: number[] | null;
