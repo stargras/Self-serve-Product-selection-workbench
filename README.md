@@ -38,7 +38,8 @@
 ```bash
 npm run test:application
 npm run test:collector
-# 或执行两组测试，任何一组失败均返回非零状态
+npm run test:deployment
+# 或执行三组测试，任何一组失败均返回非零状态
 npm test
 python3 scripts/check-secrets.py
 ```
@@ -54,7 +55,8 @@ python3 scripts/check-secrets.py
 | `reference/` | v0.2 / v0.3 选品逻辑历史资料，含待核假设 |
 | `docs/archive/` | 原交付说明、清单和历史验收记录 |
 | `docs/baseline/` | 本次来源、文件哈希、验证结果和已知限制 |
-| `.github/workflows/checks.yml` | 推送后运行凭据模式检查及两组完整回归，不部署 |
+| `.github/workflows/checks.yml` | 推送后运行凭据模式检查及三组完整回归，不部署 |
+| `scripts/miaoda-deploy/` | 已审核妙搭迁移脚本模板、打包说明和离线发布保护测试；未冻结模板不能直接发布 |
 | `scripts/` | 仓库级测试与凭据检查入口 |
 
 ## 基线状态

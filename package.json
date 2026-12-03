@@ -8,6 +8,7 @@
     "test": "node scripts/test.mjs",
     "test:application": "node scripts/test.mjs application",
     "test:collector": "node scripts/test.mjs collector",
+    "test:deployment": "node scripts/test.mjs deployment",
     "collector:start": "node local-collector/collector/server.mjs --open",
     "check:secrets": "python3 scripts/check-secrets.py"
   }
