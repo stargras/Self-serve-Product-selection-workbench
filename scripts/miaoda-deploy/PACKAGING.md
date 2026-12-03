@@ -83,6 +83,8 @@
 
 默认在新隔离副本中精确应用补丁，安装锁定依赖（`--ignore-scripts`）、类型检查、全部测试、生产构建，再提交和非强推到 `sprint/default`。远端开发分支发生任何并发移动都会停止；从不推送 main。
 
+回归测试的 stdout/stderr 会完整脱敏后保存到本次 `runs/deploy-*/application-tests-*.log`，同时记录 Node 版本和退出码。失败摘要优先显示 TAP 的 `not ok`、模块导入异常及 error/location/stack，并给出完整日志路径。完整日志功能仅适用于非敏感 Node 测试命令，不用于 CLI 或 Git 响应。
+
 新包采用 schema 4 状态，不恢复 schema 3 或不同清单的旧 checkpoint，也不改写旧运行状态。创建发布前先落盘状态；结果不明时不重发。已有 release_id 时只查询同一发布，只有 `finished` 且 commit_id 与本轮提交一致才报告成功，审批等待立即停止。
 
 允许归档到 GitHub 的内容是模板、冻结工具、离线测试、本文和 `reviewed-baselines.json`。不要归档生成的重复业务补丁、诊断、运行状态或凭据。

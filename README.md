@@ -44,6 +44,8 @@ npm test
 python3 scripts/check-secrets.py
 ```
 
+应用和部署脚本回归同时在 Node 24.22.3、26.14.0 下验证。已下载 r2 包若因 Node 26 测试兼容问题停止，可使用临时 Node 24 从原现场继续，见 [续跑说明](docs/iterations/node26-deploy-recovery-20261203.md)。
+
 应用的完整开发/构建仍需妙搭环境、平台权限和依赖；见 [部署操作手册](docs/客户部署与操作手册.md)。原 `application/scripts/dev.sh` 会调用平台同步命令，可能更新平台依赖；基线保留这一行为。不要将 `npm run dev` 当作日常采集入口，也不要认为源码根目录的 `npm start` 已是可用生产部署方案。
 
 ## 目录
