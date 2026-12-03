@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 const { WorkbenchSource, collectionScope } = await import('../../client/src/pages/selection-workbench/data-source.ts');
 
 test('collection scope keeps real taxonomy and windows but never copies arbitrary adapter fields', () => {
-  const scope = collectionScope({ source: 'compass', categoryKey: 'kitchen-42', categoryLabel: '智能家居 / 餐饮厨具', windows: ['week', 'week', 'unsupported'], date: '2026-12-03', finishedAt: '2026-12-03T12:00:00Z', scopeNote: '仅覆盖本次采集范围。', token: 'fixture-not-a-credential', cookie: 'fixture-only' });
+  const omittedAdapterValue = { syntheticFixture: true };
+  const scope = collectionScope({ source: 'compass', categoryKey: 'kitchen-42', categoryLabel: '智能家居 / 餐饮厨具', windows: ['week', 'week', 'unsupported'], date: '2026-12-03', finishedAt: '2026-12-03T12:00:00Z', scopeNote: '仅覆盖本次采集范围。', token: omittedAdapterValue, cookie: omittedAdapterValue });
   assert.deepEqual(scope, { source: 'compass', categoryKey: 'kitchen-42', categoryLabel: '智能家居 / 餐饮厨具', windows: ['week'], date: '2026-12-03', finishedAt: '2026-12-03T12:00:00Z', scopeNote: '仅覆盖本次采集范围。' });
   assert.equal(collectionScope(undefined), undefined);
   assert.equal(collectionScope({ source: 'other' }), undefined);
