@@ -52,6 +52,8 @@ export const POLL_INTERVAL_MS = 800;
 // opener 无关配对轮询：每 500ms 查一次本机 /pair/status，最长 180s。
 export const PAIR_POLL_INTERVAL_MS = 500;
 export const PAIR_POLL_TIMEOUT_MS = 180000;
+// 每次状态轮询的单次上限；总等待仍由 PAIR_POLL_TIMEOUT_MS 约束。
+export const PAIR_POLL_REQUEST_TIMEOUT_MS = 5000;
 export const PAIR_MESSAGE_TYPE = 'workbench-collector-pair';
 export const PAIR_MESSAGE_VERSION = 1;
 
@@ -76,6 +78,7 @@ export interface PageRangeCapability {
 
 export interface CollectorCapabilities {
   pageRange?: PageRangeCapability;
+  shopBrowser?: { version: number };
 }
 
 export interface HealthResponse {

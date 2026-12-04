@@ -1,0 +1,703 @@
+/* 服务商格式详细选品报告阅读界面。
+   Scoped to .srv-report only: no global theme, template variable or other page
+   is touched. Reading order: collapsible summary + chapter directory on the
+   left, report head and the eight chapters on the right. */
+
+.srv-report {
+  min-width: 0;
+  max-width: 100%;
+  color: #203b32;
+  font-family: Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+  line-height: 1.75;
+  text-align: left;
+}
+
+.srv-report *,
+.srv-report *::before,
+.srv-report *::after {
+  box-sizing: border-box;
+}
+
+.srv-report h3,
+.srv-report h4,
+.srv-report p,
+.srv-report dl,
+.srv-report dd,
+.srv-report ul {
+  margin: 0;
+}
+
+.srv-report ul {
+  padding: 0;
+  list-style: none;
+}
+
+.srv-report b {
+  font-weight: 600;
+}
+
+.srv-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 264px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  min-width: 0;
+}
+
+.srv-aside,
+.srv-main {
+  min-width: 0;
+}
+
+.srv-aside {
+  display: grid;
+  gap: 16px;
+  border: 1px solid #dfe6d4;
+  border-radius: 12px;
+  background: #f7f9f0;
+  padding: 16px;
+}
+
+/* ---------- Left: collapsible rule summary ---------- */
+
+.srv-report .srv-summary-toggle {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2b4433;
+  line-height: 1.6;
+}
+
+.srv-report .srv-summary-toggle:focus-visible {
+  outline: 2px solid #99b37f;
+  outline-offset: 2px;
+}
+
+.srv-summary-body {
+  display: grid;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.srv-disclosure {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #6f7f64;
+  border-left: 2px solid #a5b799;
+  background: #edf2e9;
+  padding: 8px 12px;
+}
+
+.srv-summary-group h4 {
+  font-size: 13px;
+  margin-bottom: 8px;
+  color: #2b4433;
+}
+
+.srv-summary-list {
+  display: grid;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.srv-summary-list > li > p:first-child {
+  color: #3f5748;
+}
+
+.srv-basis {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #83917a;
+  border-left: 1px dashed #c8d3bd;
+  padding-left: 8px;
+}
+
+.srv-report .srv-limits .srv-summary-toggle {
+  font-size: 12px;
+}
+
+.srv-limits .srv-notes {
+  margin-top: 10px;
+}
+
+/* ---------- Left: chapter directory ---------- */
+
+.srv-nav {
+  border-top: 1px solid #e0e7d8;
+  padding-top: 16px;
+}
+
+.srv-nav-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #7f8d75;
+  margin-bottom: 8px;
+}
+
+.srv-nav ul {
+  display: grid;
+  gap: 2px;
+}
+
+.srv-report .srv-nav-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #3d5647;
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.srv-report .srv-nav-button:hover {
+  background: #eaf1e6;
+  color: #1b4737;
+}
+
+.srv-report .srv-nav-button:focus-visible {
+  outline: 2px solid #99b37f;
+  outline-offset: 1px;
+}
+
+.srv-nav-button > span {
+  color: #8a9b7f;
+}
+
+/* ---------- Right: report head ---------- */
+
+.srv-header {
+  border: 1px solid #dfe6d4;
+  border-radius: 12px;
+  background: #fffefb;
+  padding: 16px;
+}
+
+.srv-header-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+.srv-header-title {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: #173e32;
+}
+
+.srv-header-sample {
+  font-size: 12px;
+  color: #7d8b74;
+}
+
+.srv-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px;
+}
+
+.srv-facts dt {
+  font-size: 12px;
+  color: #7f8d75;
+}
+
+.srv-facts dd {
+  font-size: 14px;
+  color: #203b32;
+  overflow-wrap: anywhere;
+}
+
+.srv-facts-compact {
+  margin-top: 16px;
+  border: 1px solid #e3e9da;
+  border-radius: 10px;
+  background: #f1f5e9;
+  padding: 16px;
+}
+
+.srv-facts-compact dd {
+  font-weight: 600;
+}
+
+.srv-window-block {
+  margin-top: 16px;
+  border-top: 1px dashed #dfe6d4;
+  padding-top: 12px;
+}
+
+.srv-window-label {
+  font-size: 12px;
+  color: #4d6353;
+  margin-bottom: 8px;
+}
+
+.srv-window-list {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: #5d6f5c;
+}
+
+.srv-window-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  border-left: 2px solid #dbe2d8;
+  padding-left: 10px;
+}
+
+.srv-window-list b {
+  color: #2b4433;
+}
+
+.srv-window-list em {
+  font-style: normal;
+  font-size: 12px;
+  color: #8a7434;
+}
+
+.srv-aux {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #7d8b74;
+  margin-top: 8px;
+}
+
+.srv-caution {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #6f6234;
+  background: #f7f2e2;
+  border-left: 2px solid #cbb87a;
+  padding: 8px 12px;
+  margin-top: 12px;
+}
+
+.srv-caution:first-child {
+  margin-top: 0;
+}
+
+/* ---------- Right: chapters ---------- */
+
+.srv-chapters,
+.srv-sections {
+  min-width: 0;
+}
+
+.srv-chapter {
+  border-top: 1px solid #e2e8d8;
+  padding: 24px 0;
+  scroll-margin-top: 16px;
+  min-width: 0;
+}
+
+.srv-chapter:first-child {
+  border-top: 0;
+  padding-top: 24px;
+}
+
+.srv-chapter-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.srv-chapter-head h3 {
+  font-size: 18px;
+  font-weight: 650;
+  color: #173e32;
+  letter-spacing: -0.01em;
+}
+
+.srv-chapter-index {
+  font-size: 16px;
+  font-weight: 600;
+  color: #7f9273;
+}
+
+.srv-chapter-note {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #7d8b74;
+  margin-top: 8px;
+}
+
+.srv-block {
+  min-width: 0;
+  border: 1px solid #e3e9da;
+  border-radius: 10px;
+  background: #fbfcf6;
+  padding: 16px;
+  margin-top: 16px;
+}
+
+.srv-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  font-size: 14px;
+  color: #203b32;
+}
+
+.srv-tag {
+  display: inline-block;
+  border-radius: 999px;
+  background: #eaf1e6;
+  color: #40604c;
+  font-size: 12px;
+  padding: 0 8px;
+}
+
+.srv-meta {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #5d6f5c;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.srv-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.srv-metrics dt {
+  font-size: 12px;
+  color: #7f8d75;
+}
+
+.srv-metrics dd {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1b4737;
+  overflow-wrap: anywhere;
+}
+
+.srv-metrics .srv-coverage {
+  font-size: 12px;
+  font-weight: 400;
+  color: #83917a;
+}
+
+.srv-notes {
+  margin-top: 12px;
+  padding-left: 18px !important;
+  list-style: disc !important;
+  font-size: 12px;
+  line-height: 1.75;
+  color: #6d7c63;
+}
+
+.srv-notes > li {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.srv-name-list {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #5d6f5c;
+  overflow-wrap: anywhere;
+}
+
+.srv-empty {
+  font-size: 13px;
+  color: #7d8b74;
+  margin-top: 12px;
+}
+
+.srv-missing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.srv-missing {
+  min-width: 0;
+  border: 1px dashed #d9d3bb;
+  border-radius: 8px;
+  background: #f4f2e8;
+  padding: 12px;
+}
+
+.srv-missing b {
+  font-size: 13px;
+  color: #6f6234;
+}
+
+.srv-missing p {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #7f7a63;
+  margin-top: 4px;
+}
+
+/* ---------- Competition shop list ---------- */
+
+.srv-shop-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.srv-shop-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.srv-shop-name {
+  color: #3f5748;
+  overflow-wrap: anywhere;
+}
+
+.srv-shop-bar {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: #e6ecdc;
+  overflow: hidden;
+}
+
+.srv-shop-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #7f9a72;
+}
+
+.srv-count {
+  color: #5d6f5c;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- Charts ---------- */
+
+.srv-chart-figure {
+  min-width: 0;
+  border: 1px solid #e3e9da;
+  border-radius: 10px;
+  background: #fffefb;
+  padding: 16px;
+  margin-top: 16px;
+}
+
+.srv-chart-caption {
+  font-size: 12px;
+  color: #7d8b74;
+  margin-bottom: 8px;
+}
+
+.srv-report .srv-chart {
+  width: 100%;
+  height: 320px;
+  min-height: 300px;
+}
+
+/* ---------- Local tables ---------- */
+
+.srv-scroll-x {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-top: 12px;
+}
+
+.srv-report .srv-table-local {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 520px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #3f5748;
+}
+
+.srv-report .srv-chart-values {
+  min-width: 0;
+}
+
+.srv-report .srv-table-local caption {
+  text-align: left;
+  font-size: 12px;
+  color: #7d8b74;
+  padding-bottom: 6px;
+}
+
+.srv-report .srv-table-local th,
+.srv-report .srv-table-local td {
+  border: 1px solid #dfe6d4;
+  padding: 6px 9px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.srv-report .srv-table-local thead th {
+  background: #f0f4e7;
+  font-weight: 600;
+  color: #2b4433;
+}
+
+/* ---------- Chapter 8 table ---------- */
+
+.srv-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.srv-report .srv-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: auto;
+  min-height: 34px;
+  padding: 7px 12px;
+  border: 1px solid #d5e0ca;
+  border-radius: 8px;
+  background: #fffef8;
+  color: #2b4433;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.srv-report .srv-download:hover:not(:disabled) {
+  background: #eef3e6;
+}
+
+.srv-report .srv-download svg {
+  width: 14px;
+  height: 14px;
+}
+
+.srv-table-wrap {
+  margin-top: 16px;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid #e3e9da;
+  border-radius: 10px;
+  background: #fffefb;
+  padding: 8px;
+  overflow: hidden;
+}
+
+.srv-table-skeleton {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.srv-table-wrap:focus-visible {
+  outline: 2px solid #99b37f;
+  outline-offset: 2px;
+}
+
+.srv-report .srv-table {
+  font-size: 12px;
+}
+
+.srv-report .srv-table .ant-table {
+  font-size: 12px;
+  color: #3f5748;
+  background: transparent;
+}
+
+.srv-report .srv-table .ant-table-thead > tr > th {
+  background: #f0f4e7;
+  color: #2b4433;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.srv-report .srv-table .ant-table-tbody > tr > td {
+  font-size: 12px;
+  vertical-align: top;
+}
+
+.srv-detail-product {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.srv-detail-product b {
+  font-size: 13px;
+  font-weight: 600;
+  color: #203b32;
+  overflow-wrap: anywhere;
+}
+
+.srv-detail-product small {
+  font-size: 12px;
+  color: #83917a;
+}
+
+.srv-detail-text {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Narrow screens: single column, local table scrolling ---------- */
+
+@media (max-width: 900px) {
+  .srv-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .srv-aside {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .srv-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .srv-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .srv-shop-list > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .srv-shop-bar {
+    display: none;
+  }
+
+  .srv-chapter {
+    padding: 16px 0;
+  }
+
+  .srv-block {
+    padding: 16px;
+  }
+}

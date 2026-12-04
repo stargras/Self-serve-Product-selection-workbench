@@ -107,10 +107,21 @@
   color: #728074;
   font-size: 12px;
 }
-.rec-date {
-  text-align: right;
+.rec-heading-actions {
   display: grid;
   gap: 4px;
+  text-align: right;
+  flex-shrink: 0;
+}
+.rec-rank-entry,
+.rec-date {
+  display: grid;
+  gap: 4px;
+}
+.rec-rank-entry small {
+  font-size: 10px;
+  color: #839080;
+  overflow-wrap: anywhere;
 }
 .rec-date > span {
   font-size: 17px;
@@ -288,7 +299,23 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
   padding: 18px 0 14px;
+}
+.rec-market-export-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rec-market-export-actions button {
+  gap: 6px;
+  font-size: 12px;
+}
+.rec-market-export-actions button svg {
+  width: 14px;
+  height: 14px;
 }
 .rec-section-heading h2 {
   font-size: 19px;
@@ -851,6 +878,9 @@
 .rec-workspace .rec-report-dialog {
   width: min(920px, calc(100vw - 32px));
 }
+.rec-workspace .rec-report-dialog-v2 {
+  width: min(1120px, calc(100vw - 24px));
+}
 .rec-dialog-header {
   display: flex;
   justify-content: space-between;
@@ -1156,6 +1186,16 @@
   }
   .rec-heading {
     padding: 22px 0 18px;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .rec-heading-actions {
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+  }
+  .rec-rank-entry {
+    justify-items: start;
   }
   .rec-heading h1 {
     font-size: 24px;
@@ -1400,4 +1440,148 @@
 .rec-daily-table th {
   font-weight: 550;
   color: #879476;
+}
+/* Window-scoped compass rank product fields (short-video rank). */
+.rec-rank-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  margin: 0 0 10px;
+  background: #f4f6ec;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #4d6350;
+}
+.rec-rank-band > span {
+  font-size: 10px;
+  color: #8b9781;
+}
+.rec-rank-band b {
+  font-size: 13px;
+  font-weight: 600;
+  color: #284d38;
+}
+.rec-rank-band small {
+  flex: 1 0 100%;
+  font-size: 10px;
+  line-height: 1.5;
+  color: #95a184;
+}
+.rec-rank-band.is-compact {
+  padding: 6px 9px;
+}
+.rec-rank-id {
+  font-size: 10px;
+  color: #9aa18f;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.rec-rank-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  padding: 16px;
+  margin: 5px 0 12px;
+  background: #f1f5e9;
+  border-radius: 10px;
+}
+.rec-rank-facts dt {
+  font-size: 10px;
+  color: #95a184;
+}
+.rec-rank-facts dd {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.rec-rank-facts dd small {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 400;
+  color: #95a184;
+}
+.rec-rank-videos {
+  display: grid;
+  gap: 8px;
+}
+.rec-rank-videos ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.rec-rank-videos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  border: 1px solid #e3e9da;
+  border-radius: 8px;
+  background: #fffefa;
+  font-size: 12px;
+}
+.rec-rank-videos li > span {
+  font-size: 11px;
+  color: #7c8a6f;
+}
+.rec-rank-videos a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #3d6547;
+  overflow-wrap: anywhere;
+}
+.rec-rank-videos a small {
+  font-size: 10px;
+  font-weight: 400;
+  color: #95a184;
+}
+.rec-rank-videos > p {
+  font-size: 12px;
+  color: #76876a;
+}
+.rec-rank-videos summary {
+  font-size: 11px;
+  color: #5f7355;
+  cursor: pointer;
+}
+.rec-rank-json {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 11px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: #f4f6ec;
+  border-radius: 8px;
+  padding: 8px 12px;
+  max-height: 220px;
+  overflow: auto;
+  margin: 8px 0;
+  color: #4f6350;
+}
+.rec-rank-source {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #76876a;
+}
+.rec-rank-source a {
+  color: #3d6547;
+  overflow-wrap: anywhere;
+}
+.rec-rank-source small {
+  font-size: 10px;
+  line-height: 1.5;
+  color: #95a184;
+}
+@media (max-width: 900px) {
+  .rec-rank-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

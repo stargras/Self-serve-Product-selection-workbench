@@ -39,7 +39,7 @@ const SelectionWorkbench = () => {
       <RecommendationWorkspace />
       <dialog id="workbench-data-dialog" className="workbench-data-dialog" aria-labelledby="workbench-data-title">
         <div className="review-head">
-          <div><h2 id="workbench-data-title">数据与采集</h2><p className="subtle">在线采集罗盘商品，或上传 CSV 表格。完成后自动载入今日推荐大盘。</p></div>
+          <div><h2 id="workbench-data-title">数据与采集</h2></div>
           <form method="dialog"><button type="submit" className="btn ghost">返回推荐</button></form>
         </div>
       <div className="frame legacy-data-workspace">
@@ -81,7 +81,7 @@ const SelectionWorkbench = () => {
             </div>
             <div className="wizard-seg" role="tablist" aria-label="数据来源">
               <button type="button" role="tab" id="data-source-collect" className="btn small" aria-controls="data-pane-collect" aria-selected="true" aria-pressed="true">在线采集</button>
-              <button type="button" role="tab" id="data-source-csv" className="btn small" aria-controls="data-pane-csv" aria-selected="false" aria-pressed="false">导入 CSV</button>
+              <button type="button" role="tab" id="data-source-csv" className="btn small" aria-controls="data-pane-csv" aria-selected="false" aria-pressed="false">导入 CSV / JSON</button>
             </div>
 
             <div id="data-pane-collect" role="tabpanel" aria-labelledby="data-source-collect">
@@ -90,9 +90,9 @@ const SelectionWorkbench = () => {
 
             <div id="data-pane-csv" role="tabpanel" aria-labelledby="data-source-csv" hidden inert>
               <div className="controls csv-import-row">
-                <input id="file" type="file" accept=".csv,text/csv" aria-label="选择 CSV 文件" hidden />
-                <button id="upload" type="button" className="btn primary"><svg aria-hidden="true"><use href="#i-upload" /></svg>选择 CSV 文件并导入</button>
-                <p className="subtle">上传静态商品表格（.csv，10 MB 以内），需包含商品名称；类目、客单价等字段按表格实际内容读取。</p>
+                <input id="file" type="file" accept=".csv,.json,text/csv,application/json" aria-label="选择 CSV 或采集结果 JSON 文件" hidden />
+                <button id="upload" type="button" className="btn primary"><svg aria-hidden="true"><use href="#i-upload" /></svg>选择 CSV 或 JSON 文件并导入</button>
+                <p className="subtle">支持罗盘商品 CSV 或本机采集服务导出 JSON（10 MB 以内）。JSON 需为 version 1 的 name / csv / products / metadata 封装；仅含商品时按相同列名转换，商品名称为必需字段。</p>
               </div>
               <p id="file-status" className="note file-status" role="status" />
               <div hidden inert aria-hidden="true">
@@ -269,8 +269,6 @@ const SelectionWorkbench = () => {
               <div className="controls"><button id="run" hidden className="btn primary" form="filters" type="submit" onClick={(event) => { event.preventDefault(); workbenchCommand.submitFilters(); }}>确认并筛选 <svg aria-hidden="true"><use href="#i-arrow" /></svg></button><button id="copy" className="btn" type="button">复制查询条件</button><button id="clear" className="btn ghost" type="button">清空条件</button></div>
               <p className="note" id="field-note" role="status" />
               <div className="field">
-                <label htmlFor="price-basis">价格筛选口径（适用于手动与自然语言条件）</label>
-                <select id="price-basis"><option value="exact">精确客单价</option><option value="estimated">估计成交均价 · 仅用于初筛，需核价</option></select>
                 <p id="price-coverage" className="subtle" />
               </div>
               <button type="button" id="remove-missing" className="btn small" hidden>移除缺失字段对应的条件</button>
@@ -402,20 +400,20 @@ const SelectionWorkbench = () => {
       </dialog>
 
         <dialog id="library-record-dialog" aria-labelledby="library-record-title">
-          <div className="review-head"><div><p className="number mono">选品记录</p><h2 id="library-record-title">个人选品库 / 反馈历史</h2></div><button className="btn ghost" type="button" id="library-record-close">关闭</button></div>
-          <p className="subtle">记录保存在当前浏览器。关闭后返回推荐工作台，空库也可查看。</p>
+          <div className="review-head"><div><h2 id="library-record-title">个人选品库 / 反馈历史</h2></div><button className="btn ghost" type="button" id="library-record-close">关闭</button></div>
+          <p className="subtle">记录保存在当前浏览器。</p>
           <p id="record-dialog-status" className="note" role="status" />
           <div className="controls"><button id="record-dialog-export" className="btn small" type="button" disabled>导出决策记录</button></div>
           <div id="record-dialog-list" />
         </dialog>
         <dialog id="single-dialog" aria-labelledby="single-title">
-          <div className="review-head"><div><p className="number mono">单品分析</p><h2 id="single-title">商品</h2></div><button className="btn ghost" type="button" id="single-close">关闭</button></div>
+          <div className="review-head"><div><h2 id="single-title">商品</h2></div><button className="btn ghost" type="button" id="single-close">关闭</button></div>
           <p id="single-context" className="subtle" />
           <div id="single-details" className="single-details" />
           <div className="controls"><button id="single-review" className="btn primary" type="button">打开自检</button></div>
         </dialog>
         <dialog id="five-dim-dialog" aria-labelledby="five-dim-title">
-          <div className="review-head"><div><p className="number mono">五维精筛</p><h2 id="five-dim-title">证据与待核评分</h2></div><button className="btn ghost" type="button" id="five-dim-close">关闭</button></div>
+          <div className="review-head"><div><h2 id="five-dim-title">证据与待核评分</h2></div><button className="btn ghost" type="button" id="five-dim-close">关闭</button></div>
           <p id="five-dim-product" className="subtle" />
           <p className="subtle">规则初评分仅为系统草稿、只读；下方五维最终评分由运营依据证据填写，合法范围 0–100，缺证据留空即待核（null），缺分或缺跟款序列不计通过。</p>
           <div id="five-dim-initial" className="five-dim-initial" />
@@ -435,7 +433,7 @@ const SelectionWorkbench = () => {
           <p className="subtle">保存范围：五维评分与证据仅存在当前浏览器 localStorage（本机本浏览器），不上传云端、不随账号跨设备同步，清除浏览器数据会丢失。</p>
         </dialog>
         <dialog id="decision-dialog" aria-labelledby="decision-title">
-          <div className="review-head"><div><p className="number mono">运营决策</p><h2 id="decision-title">记录选品决定</h2></div><button className="btn ghost" type="button" id="decision-close">关闭</button></div>
+          <div className="review-head"><div><h2 id="decision-title">记录选品决定</h2></div><button className="btn ghost" type="button" id="decision-close">关闭</button></div>
           <p id="decision-product" className="subtle" />
           <form id="decision-form" className="work-form" noValidate>
             <label className="chart-field">决定<select id="decision-choice"><option value="候选">候选</option><option value="待报价">待报价</option><option value="待复核">待复核</option><option value="已报价待算 ROI">已报价待算 ROI</option><option value="可上线">可上线</option><option value="暂不做">暂不做</option></select></label>
@@ -452,7 +450,7 @@ const SelectionWorkbench = () => {
           </form>
         </dialog>
         <dialog id="review-dialog" aria-labelledby="review-title">
-          <div className="review-head"><div><p className="number mono">商品自检</p><h2 id="review-title">核对候选</h2></div><button className="btn ghost" type="button" id="review-close">关闭</button></div>
+          <div className="review-head"><div><h2 id="review-title">核对候选</h2></div><button className="btn ghost" type="button" id="review-close">关闭</button></div>
           <p className="subtle">逐项记录已核实的证据。未填写默认待核。刷新或换数据前，请先导出 CSV。</p>
           <form id="review-form">
             <div id="review-list" className="review-list" />
@@ -463,7 +461,7 @@ const SelectionWorkbench = () => {
           </form>
         </dialog>
         <dialog id="work-dialog" aria-labelledby="work-title">
-          <div className="review-head"><div><p className="number mono">自选分析 · 手动接入</p><h2 id="work-title">用豆包工作分析</h2></div><button className="btn ghost" type="button" id="work-close">关闭</button></div>
+          <div className="review-head"><div><h2 id="work-title">用豆包工作分析</h2></div><button className="btn ghost" type="button" id="work-close">关闭</button></div>
           <p id="work-scope" className="subtle" />
           <form className="work-form" id="work-form">
             <div className="work-step">
@@ -485,7 +483,7 @@ const SelectionWorkbench = () => {
           </form>
         </dialog>
         <dialog id="rule-config-dialog" aria-labelledby="rule-config-title">
-          <div className="review-head"><div><p className="number mono">规则配置 · 试运行</p><h2 id="rule-config-title">规则阈值与词表</h2></div><button className="btn ghost" type="button" id="rule-config-close">关闭</button></div>
+          <div className="review-head"><div><h2 id="rule-config-title">规则阈值与词表</h2></div><button className="btn ghost" type="button" id="rule-config-close">关闭</button></div>
           <p className="subtle">带【占位】【草稿】的值均可试运行调整，但不代表已确认标准；【已确认】为运营给定值，修改后会标注为试运行。保存即作废旧筛选与 AI 任务，需重新确认。</p>
           <p id="rule-config-meta" className="subtle" />
           <div id="rule-config-validation" className="note" role="status" />
@@ -496,7 +494,7 @@ const SelectionWorkbench = () => {
           </div>
         </dialog>
         <dialog id="rule-detail-dialog" aria-labelledby="rule-detail-title">
-          <div className="review-head"><div><p className="number mono">规则明细</p><h2 id="rule-detail-title">分档明细</h2></div><button className="btn ghost" type="button" id="rule-detail-close">关闭</button></div>
+          <div className="review-head"><div><h2 id="rule-detail-title">分档明细</h2></div><button className="btn ghost" type="button" id="rule-detail-close">关闭</button></div>
           <p id="rule-detail-summary" className="subtle" />
           <div id="rule-detail-body" className="rule-detail-body" />
         </dialog>

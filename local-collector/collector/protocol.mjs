@@ -67,8 +67,12 @@ export function band(valueRange, divisor = 1) {
 }
 export function metricsOf(item) {
   const p = item.product_info ?? {};
+  const changeText = p.rank_change_text ?? p.rank_change;
   return {
-    rank: number(p.rank), rankChange: number(p.rank_change), newOnRank: Boolean(p.newly_on_ranking),
+    rank: number(p.rank), rankChange: number(p.rank_change),
+    rankChangeText: typeof changeText === 'string' && /[持平升降上下↑↓新]/u.test(changeText) ? changeText.trim() : '',
+    newOnRank: [true, 1, '1', 'true'].includes(p.newly_on_ranking) ? true
+      : [false, 0, '0', 'false'].includes(p.newly_on_ranking) ? false : null,
     qty: band(item.pay_combo_cnt?.value_range), gmv: band(item.pay_amt?.value_range, 100),
     clicks: band(item.product_click_cnt?.value_range), videos: band(item.video_cnt?.value_range),
     rawRanges: { payFen: item.pay_amt?.value_range ?? null, qty: item.pay_combo_cnt?.value_range ?? null,
@@ -96,7 +100,9 @@ export function baseInfo(item) {
     priceBin: p.price_bin ?? '', leafCategoryId: String(p.leaf_category_id ?? ''),
     shopId: String(shops[0]?.shop_id ?? ''), shopName: String(shops[0]?.shop_name ?? ''),
     shops, detailUrl: String(p.product_detail_h5_url ?? ''), imageUrl: String(p.image_url ?? ''),
-    topVideos: Array.isArray(item.video_list) ? item.video_list : [] };
+    topVideos: Array.isArray(item.video_list) ? item.video_list.map(video =>
+      video && typeof video.video_img === 'string' && video.video_img && !video.cover_url
+        ? { ...video, cover_url: video.video_img } : video) : [] };
 }
 export function flattenCategories(tree) {
   const entries = [];
@@ -169,7 +175,9 @@ export function compareFourHours(series) {
 }
 export const CSV_HEADERS = ['产品名称', '产品所属类目', '客单价', '上架日期', '选品日期', '店铺名称', '选品来源',
   '近7天视频销量（区间）', '近7天视频销售额（区间）', '选品理由', '产品链接', '快照日期', '统计截止时间',
-  '商品ID', '估计成交均价', '罗盘窗口数据', '罗盘详情数据'];
+  '商品ID', '估计成交均价', '罗盘窗口数据', '罗盘详情数据', '商品主图', '商品价格带',
+  '榜单', '统计窗口', '行业类目', '排名', '排名变化', '排名变化原值', '短视频用户支付金额', '短视频点击次数',
+  '短视频成交件数', '带货视频数', '带货短视频（已展示封面）', '视频叠层标记'];
 const displayBand = value => value ? value.lo === value.hi ? String(value.lo) : `${value.lo}-${value.hi}` : '';
 // Prefix spreadsheet formula characters in text cells; JSON stays intact.
 const csvCell = value => {
@@ -179,11 +187,24 @@ const csvCell = value => {
 export function productsToCsv(products, date) {
   const rows = products.map(p => {
     const week = p.windows.week, estimate = p.estimatedPrice;
-    return [p.name, p.categoryName, '', p.details?.basic?.data?.listingDate ?? '', '', p.shopName, '抖音电商罗盘',
+    const windows = Object.values(p.windows);
+    // One product per legacy CSV row. Multi-window values stay scoped in 罗盘窗口数据.
+    const single = windows.length === 1 ? windows[0] : null;
+    const source = single?.rankProduct;
+    const priceBand = source?.priceBand ?? p.priceBin;
+    const period = single?.window ?? week?.window;
+    const description = period ? `【${period.label}·罗盘短视频】${period.begin} 至 ${period.end}`
+      : '【罗盘短视频】各统计窗口见罗盘窗口数据';
+    return [p.name, p.categoryName, '', p.details?.basic?.data?.listingDate ?? '', '', source?.shopName ?? p.shopName, '抖音电商罗盘',
       displayBand(week?.qty), displayBand(week?.gmv),
-      `【近7天·罗盘短视频】${week ? `${week.window.begin} 至 ${week.window.end}` : '该商品无7天榜单记录'}；${estimate ? '成交均价为区间推算，仅供复核，不参与精确客单价筛选。' : '未提供精确客单价。'}`,
-      p.detailUrl, date, week?.window.end ?? '', p.productId, estimate?.value ?? '',
-      JSON.stringify(p.windows), JSON.stringify(p.details ?? {})];
+      `${description}；${estimate ? '成交均价为区间推算，仅供复核，不参与精确客单价筛选。' : '未提供精确客单价。'}`,
+      source?.detailUrl ?? p.detailUrl, date, period?.end ?? '', p.productId, estimate?.value ?? '',
+      JSON.stringify(p.windows), JSON.stringify(p.details ?? {}), source?.imageUrl ?? p.imageUrl,
+      priceBand != null && typeof priceBand === 'object' ? JSON.stringify(priceBand) : priceBand,
+      '抖音商品 TOP200 · 短视频榜', single?.window?.label, single?.rankCategory,
+      single?.rank, single?.rankChangeText, single?.rankChange, displayBand(single?.gmv),
+      displayBand(single?.clicks), displayBand(single?.qty), displayBand(single?.videos),
+      single ? JSON.stringify(source?.topVideos ?? p.topVideos ?? []) : '', single?.videoOverlay];
   });
   return '\uFEFF' + [CSV_HEADERS, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }

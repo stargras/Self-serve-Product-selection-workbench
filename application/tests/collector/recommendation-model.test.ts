@@ -145,17 +145,20 @@ test('真实CSV：估计成交价必须主动选择，缺估价不回退精确�
   assert.equal(metricValue(items[0].row, 'price', 'week', 'estimated'), null);
 });
 
-test('价格区间需明确允许且整体落入边界；跨界不以中值放行', () => {
+test('商品价格范围默认完整包含：区间价无需额外开关，跨界与完全在外分开诊断', () => {
   const items = fromCsv(
     ['商品名称', '商品ID', '客单价'],
     [['整体在内', 'inside', '10-20'], ['跨下界', 'low', '9-15'], ['跨上界', 'high', '15-21'], ['完全在外', 'outside', '21-30']],
   );
+  // 指标口径不变：客单价指标仍只认精确值，不因筛选口径改变
   assert.equal(metricValue(items[0].row, 'price', 'week', 'exact', false), null);
-  assert.equal(filterCandidates(items, conditions({ min: '10', max: '20' })).items.length, 0);
-  const result = filterCandidates(items, conditions({ min: '10', max: '20', includeBand: true }));
-  assert.deepEqual(ids(result.items), ['inside']);
-  assert.equal(result.diagnostics.uncertainPrice, 2);
-  assert.equal(result.diagnostics.priceOutOfRange, 1);
+  for (const includeBand of [false, true]) {
+    const result = filterCandidates(items, conditions({ min: '10', max: '20', includeBand }));
+    assert.deepEqual(ids(result.items), ['inside'], '区间价整体落入即纳入，不再要求手动勾选');
+    assert.equal(result.diagnostics.uncertainPrice, 2);
+    assert.equal(result.diagnostics.priceOutOfRange, 1);
+    assert.equal(result.diagnostics.missingPrice, 0);
+  }
   assert.equal(metricValue(items[0].row, 'price', 'week', 'exact', true)?.hi, 20);
 });
 
@@ -485,4 +488,72 @@ test('失败详情、累计小时口径和冲突日期不进入日表，错误�
   assert.equal(result[0].gmv, null);
   assert.equal(result[0].qty?.lo, 0);
   assert.deepEqual(observedWeekTrend({ seriesRaw: '1|2|3', qtyBand: { lo: 100, hi: 200 } }), []);
+});
+
+test('窗口商品价格带参与推荐价格范围，但不进入客单价指标', () => {
+  const items = fromCsv(
+    ['商品名称', '商品ID', '罗盘窗口数据'],
+    [['带区间', 'band', JSON.stringify({ week: { rankProduct: { priceBand: { lo: 10, hi: 20 }, shopName: '店铺A' } } })]],
+  );
+  const row = items[0].row;
+  assert.equal(row.price, null);
+  assert.equal(row.priceBand, null);
+  // 客单价指标仍是缺数据，价格带不冒充成交价
+  assert.equal(metricValue(row, 'price', 'week', 'exact', true), null);
+  const filtered = filterCandidates(items, conditions({ min: '10', max: '20', includeBand: false }));
+  assert.deepEqual(ids(filtered.items), ['band']);
+  assert.equal(filtered.diagnostics.missingPrice, 0);
+  const tooHigh = filterCandidates(items, conditions({ min: '10', max: '19.9' }));
+  assert.deepEqual(tooHigh.items, []);
+  assert.equal(tooHigh.diagnostics.uncertainPrice, 1);
+});
+
+test('报告使用入池窗口的 rankProduct：店铺、价格带、链接、排名原值与视频保持原样', () => {
+  const item = candidate('view', {
+    store: '旧店铺',
+    compassWindows: {
+      day: {
+        rank: 3,
+        rankChange: -2,
+        newOnRank: false,
+        gmv: { lo: 100, hi: 200 },
+        clicks: { lo: 5, hi: 5 },
+        qty: { lo: 2, hi: 2 },
+        videos: { lo: 4, hi: 4 },
+        window: { label: '昨日', begin: '2026-12-03', end: '2026-12-03', timezone: 'Asia/Shanghai' },
+        rankProduct: {
+          priceBand: '30-50',
+          imageUrl: 'https://cdn.example/v.png',
+          shopName: '窗口店铺',
+          detailUrl: 'https://compass.example/p/view',
+          topVideos: [{ url: 'https://douyin.example/v/1' }, { videoId: 'raw-1' }],
+        },
+      },
+    },
+  });
+  const chosen = conditions({ window: 'day' });
+  const report = buildReport({
+    generatedAt: '2026-12-04T10:00:00+08:00',
+    conditions: chosen,
+    entries: [entry(item, chosen)],
+    datasetName: '窗口展示测试',
+    datasetMode: 'import',
+  });
+  const product = report.products[0];
+  assert.equal(product.period.window, 'day');
+  assert.equal(product.period.label, '昨日');
+  assert.equal(product.period.begin, '2026-12-03');
+  assert.equal(product.period.timezone, 'Asia/Shanghai');
+  assert.equal(product.productView.shopName, '窗口店铺');
+  assert.equal(product.productView.priceBandText, '¥30–¥50');
+  assert.equal(product.productView.rankChangeText, '-2（方向未提供）');
+  assert.equal(product.productView.gmvText, '100–200 元');
+  assert.equal(product.productView.topVideos.length, 2);
+  assert.equal(product.url, 'https://compass.example/p/view');
+  const markdown = reportMarkdown(report);
+  assert.ok(markdown.includes('窗口店铺'));
+  assert.ok(markdown.includes('¥30–¥50'));
+  assert.ok(markdown.includes('排名变化原值 -2'));
+  assert.ok(markdown.includes('https://douyin.example/v/1'));
+  assert.ok(markdown.includes('时区：Asia/Shanghai'));
 });

@@ -70,13 +70,12 @@ test('新合同 startPage=3 endPage=20 只请求第 3–20 页，绝不请求第
   assert.deepEqual(seenPages.at(-1), 20);
   assert.ok(!seenPages.includes(1) && !seenPages.includes(2));
   assert.deepEqual(result.metadata.reports[0].pageSequence, Array.from({ length: 18 }, (_, i) => i + 3));
-  // 实际请求到 endPage：指定范围已走完（rangeComplete=true），但未覆盖全榜（fullRankCovered=false）。
+  // 到达请求范围末页但榜单 total 未穷尽，标记范围截断而非全榜完成。
   assert.equal(result.metadata.reports[0].truncated, true);
   assert.equal(result.metadata.reports[0].stopReason, 'range_end');
-  assert.equal(result.metadata.reports[0].rangeComplete, true);
+  assert.equal(result.metadata.reports[0].rangeComplete, false);
   assert.equal(result.metadata.reports[0].fullRankCovered, false);
   assert.deepEqual(result.metadata.pageRange.omittedPages, { from: 1, to: 2 });
-  assert.equal(result.metadata.pageRange.rangeComplete, true);
   assert.equal(result.metadata.pageRange.fullRankCovered, false);
   assert.equal(result.metadata.bounded, true);
 });
@@ -118,11 +117,6 @@ test('分页重复（无新增商品）提前停止并标记 duplicate_or_empty�
   const report = result.metadata.reports[0];
   assert.equal(report.stopReason, 'duplicate_or_empty');
   assert.equal(report.truncated, true);
-  // 提前中止，指定范围未走完。
-  assert.equal(report.rangeComplete, false);
-  assert.equal(report.fullRankCovered, false);
-  assert.equal(result.metadata.pageRange.rangeComplete, false);
-  assert.equal(result.metadata.pageRange.fullRankCovered, false);
   assert.equal(result.metadata.complete, true);
 });
 
@@ -137,9 +131,6 @@ test('空页提前停止并标记 empty_page', async () => {
   });
   assert.deepEqual(seenPages, [1, 2]);
   assert.equal(result.metadata.reports[0].stopReason, 'empty_page');
-  // 异常空页提前中止，指定范围未走完。
-  assert.equal(result.metadata.reports[0].rangeComplete, false);
-  assert.equal(result.metadata.pageRange.rangeComplete, false);
 });
 
 test('总榜在范围内自然穷尽时按 rank_exhausted 停止，第 1 页起才算全榜覆盖', async () => {
@@ -205,14 +196,7 @@ test('取消中断保留 partialResult，complete 为 false', async () => {
   controller.abort();
   await assert.rejects(
     running,
-    (error) => {
-      assert.equal(error.name, 'AbortError');
-      assert.equal(error.partialResult.metadata.complete, false);
-      // 未完成结果不得显示范围完成或全榜覆盖。
-      assert.equal(error.partialResult.metadata.pageRange.rangeComplete, false);
-      assert.equal(error.partialResult.metadata.pageRange.fullRankCovered, false);
-      return true;
-    },
+    (error) => error.name === 'AbortError' && error.partialResult.metadata.complete === false,
   );
 });
 

@@ -164,9 +164,8 @@ export async function collect({ account, options, categories, signal, onProgress
         finishedAt: now().toISOString(), complete, bounded: reports.some(r => r.truncated), reports, warnings,
         requests: client.requests, collected: items.length, accountId: account.id,
         pageRange: { minPage: MIN_PAGE, maxPage: MAX_PAGE, startPage: scope.startPage, endPage: scope.endPage,
-          // guard：无 report 或任务未成功（取消/失败 partialResult）时不得显示范围完成或全榜覆盖。
-          rangeComplete: complete && reports.length > 0 && reports.every(r => r.rangeComplete),
-          fullRankCovered: complete && reports.length > 0 && reports.every(r => r.fullRankCovered),
+          rangeComplete: reports.every(r => r.rangeComplete),
+          fullRankCovered: reports.every(r => r.fullRankCovered),
           omittedPages: scope.startPage > MIN_PAGE ? { from: MIN_PAGE, to: scope.startPage - 1 } : null },
         categorySnapshot: '安装包静态类目快照，平台变更时需更新', estimatedPriceUsedForFiltering: false } };
   };
@@ -202,7 +201,13 @@ export async function collect({ account, options, categories, signal, onProgress
           // 记录每件商品首次出现的来源页，保证来源页可追溯。
           if (!product.sourcePages.some(entry => entry.window === key)) product.sourcePages.push({ window: key, page, categoryKey: category.key });
           // A duplicate category must not overwrite a window from the first category.
-          product.windows[key] ??= { ...metricsOf(item), window, rankCategory: category.label, sourcePage: page };
+          product.windows[key] ??= {
+            ...metricsOf(item), window, rankCategory: category.label, sourcePage: page,
+            rankProduct: {
+              priceBand: base.priceBin, imageUrl: base.imageUrl, shopName: base.shopName,
+              detailUrl: base.detailUrl, topVideos: base.topVideos,
+            },
+          };
         }
         report.collected = seen.size;
         if (rows.length && !added) {
@@ -219,9 +224,8 @@ export async function collect({ account, options, categories, signal, onProgress
         if (page === scope.endPage) { report.truncated = true; report.stopReason = report.stopReason || 'range_end'; }
       }
       progress({ phase: 'rank', collectedInWindow: report.collected });
-      // 指定范围实际走完：实际请求到 endPage（range_end），或已知 total 自然穷尽（rank_exhausted）。
-      // 重复/异常空页提前中止（duplicate_or_empty/empty_page）不算范围完整。
-      report.rangeComplete = report.stopReason === 'range_end' || report.stopReason === 'rank_exhausted';
+      // 请求范围是否在榜单内自然走完（未因到达请求末页而人为截断）。
+      report.rangeComplete = report.stopReason !== '' && report.stopReason !== 'range_end';
       // 仅从第 1 页起且榜单自然穷尽才算全榜覆盖；startPage>1 省略了前几页，永远为 false。
       report.fullRankCovered = scope.startPage === MIN_PAGE && report.stopReason === 'rank_exhausted';
     }

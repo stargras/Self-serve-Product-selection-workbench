@@ -4,8 +4,14 @@
 
 远端基线：[baseline/v0.3-20261128](https://github.com/zweixin798/Self-serve-Product-selection-workbench/tree/baseline/v0.3-20261128)，提交 `d4d662d`。原本地归档标签为 `baseline-v0.3-20261128`。来源为 `miaoda-customer-handoff-v03-20261126.zip`。
 
-完整基线已保存到此私有仓库；原本地与远端提交编号不同，文件树哈希一致。后续从远端 `main` 建立工作分支，见 [GitHub 同步记录](docs/baseline/GITHUB_SYNC.md)。
+完整基线已保存到此仓库；原本地与远端提交编号不同，文件树哈希一致。后续从远端 `main` 建立工作分支，见 [GitHub 同步记录](docs/baseline/GITHUB_SYNC.md)。
 这是交付包快照，不代表已核实 11 月 28 日线上应用或用户电脑的最新状态。原交付包没有 Git 历史，本仓库建立新的初始提交；历史云端提交仅记录在来源说明中。
+
+## 当前版本 V72
+
+源码来自妙搭 2026-12-04 16:19 的「精简价格与旗舰店提示」草稿。标签 `miaoda-v72-20261204` 保存本次版本，执行 `git switch --detach miaoda-v72-20261204` 可查看或恢复该版本的代码。
+
+今日推荐大盘支持按商品完整价格区间筛选和导出全部匹配商品，小盘可生成八章报告。新版工作台内可以连接本机服务、授权店铺并载入罗盘短视频榜。店铺会话和业务数据保存在用户自己的设备上。
 
 ## 本轮界面重构
 
@@ -22,14 +28,14 @@
 
 ### 每日在线采集
 
-1. Mac 双击 `local-collector/collector/启动采集-Mac.command`；Windows 双击同目录的 `启动采集-Windows.cmd`。也可在仓库根目录运行 `npm run collector:start`。
+1. 首次使用先运行 `npm install --prefix local-collector/collector`。Mac 使用新版妙搭时双击 `local-collector/启动妙搭联调-Mac.command` 并按提示确认来源。其他启动入口为：Mac 双击 `local-collector/collector/启动采集-Mac.command`；Windows 双击同目录的 `启动采集-Windows.cmd`。也可在仓库根目录运行 `npm run collector:start`。
 2. 保留启动终端，打开妙搭工作台右上方“数据与采集 → 在线采集”。
 3. 连接 `http://127.0.0.1:8766`，在本机授权页确认工作台来源，返回检查店铺和类目。
 4. 设置店铺、类目、时间和页码后采集；保存需要保留的 JSON/CSV。
 
 首次安装使用 Node.js 22+；本仓库回归环境固定为 `.nvmrc` 中的 Node 24.22.3。首次启动生成 `local-collector/collector/.local/config.json`，在自己设备上配置凭据和精确的 `allowedOrigins`。不要将真实配置提交到 Git。登录失效时更新会话，不需要每日重装程序。
 
-采集器本身无第三方运行依赖。其授权与网络约束详见 [采集器说明](local-collector/collector/README.md)。任务只保留最近 20 项内存记录，重启即清空。
+官方店铺登录窗口使用本机 Chrome 和 playwright-core。其授权与网络约束详见 [采集器说明](local-collector/collector/README.md)。任务只保留最近 20 项内存记录，重启即清空。
 
 ### 开发与测试
 
@@ -67,4 +73,4 @@ python3 scripts/check-secrets.py
 
 详见 [本轮验证](docs/baseline/VALIDATION.md)、[来源与变更](docs/baseline/BASELINE.md)、[后续交接](HANDOFF.md)。
 
-仓库按私有管理准备；未指定开源许可证。第三方签名代码来源保留在 [provenance.json](local-collector/collector/data/provenance.json)，不能把本次归档理解为获得再分发授权。
+仓库当前公开，尚未指定开源许可证。第三方签名代码来源保留在 [provenance.json](local-collector/collector/data/provenance.json)，不能把本次归档理解为获得再分发授权。

@@ -1,5 +1,12 @@
 import { dedupeProducts } from './rules/dedup.ts';
 import { mergeRecordsByIdentity } from './rules/cross-source-merge.ts';
+import {
+  COMPASS_RANK_SOURCE_ALIASES,
+  COMPASS_RANK_SOURCE_FIELDS,
+  bindCompassRankSource,
+  mergeCompassRankWindow,
+  type CompassRankSourceField,
+} from './compass-rank-source.ts';
 
 const hasOwn = (obj: object, key: PropertyKey): boolean =>
 Object.prototype.hasOwnProperty.call(obj, key);
@@ -130,7 +137,51 @@ export const Engine = (() => {
     if(points.length<3||points.length>7||points.some((p,i)=>day(p.date)===null||day(p.date)>=day(today())||typeof p.qty!=='number'||!Number.isFinite(p.qty)||p.qty<0||(i>0&&day(p.date)!==day(points[i-1].date)+1)))return '';
     return points.map(p=>p.qty).join('|');
   }
-  function normaliseRow(get,origin){
+  function compassPriceBand(details){
+    const basic=details?.basic?.data;
+    if(!basic||typeof basic!=='object')return null;
+    const candidates=['priceBand','priceRange','price'];
+    for(const key of candidates){
+      const v=basic[key];
+      if(v==null)continue;
+      if(typeof v==='number'&&Number.isFinite(v))return {lo:v,hi:v};
+      if(typeof v==='string'){
+        const band=priceBand(v,'');
+        if(band)return band;
+        const n=amount(v);
+        if(n!==null)return {lo:n,hi:n};
+      }
+      if(typeof v==='object'){
+        const lo=typeof v.lo==='number'?v.lo:typeof v.min==='number'?v.min:null;
+        const hi=typeof v.hi==='number'?v.hi:typeof v.max==='number'?v.max:null;
+        if(lo!==null&&hi!==null&&Number.isFinite(lo)&&Number.isFinite(hi)&&lo<=hi)return {lo,hi};
+      }
+    }
+    return null;
+  }
+  function compassColumnValues(columnCells: Record<string,string> | null | undefined): Partial<Record<CompassRankSourceField, string>>{
+    const values: Partial<Record<CompassRankSourceField, string>>={};
+    if(!columnCells)return values;
+    for(const field of COMPASS_RANK_SOURCE_FIELDS){
+      for(const alias of COMPASS_RANK_SOURCE_ALIASES[field]){
+        const key=headerKey(alias);
+        if(hasOwn(columnCells,key)){values[field]=columnCells[key];break;}
+      }
+    }
+    return values;
+  }
+  function windowPageText(windows){
+    if(!windows||typeof windows!=='object')return '';
+    const parts=[];
+    for(const key of Object.keys(windows)){
+      const entry=windows[key];
+      if(!entry||typeof entry!=='object')continue;
+      const page=Number(entry.sourcePage);
+      if(Number.isInteger(page)&&page>0)parts.push(`${key} 第${page}页`);
+    }
+    return parts.join('；');
+  }
+  function normaliseRow(get,origin,columnCells){
     const read=key=>String(get(key)??'').trim();
     // 跨来源互补字段的真实来源（不同于商品主来源）；仅互补进来的字段有记录，基线字段回退主来源。
     const originSourceFor=colKey=>{
@@ -141,6 +192,11 @@ export const Engine = (() => {
       return hit?.source||undefined;
     };
     const compassWindows=parseJsonCell(read('compassWindows')),compassDetails=parseJsonCell(read('compassDetails'));
+    const compassWindowKeys=compassWindows&&typeof compassWindows==='object'?Object.keys(compassWindows):[];
+    const compassBinding=bindCompassRankSource({values:compassColumnValues(columnCells),windowKeys:compassWindowKeys});
+    const mergedWindows=compassBinding.window&&compassBinding.metrics
+      ?mergeCompassRankWindow(compassWindows,compassBinding.window,compassBinding.metrics)
+      :compassWindows;
     const recordDate=day(read('date')||(compassDetails?.basic?.status==='ready'?compassDetails.basic.data?.listingDate:'')), pickDate=day(read('recordDate'));
     const priceRaw=read('price'), reason=read('reason'), videoQty=read('videoQty'), videoGmv=read('videoGmv'), source=read('source');
     const oneDay=!!(videoQty||videoGmv)&&/^【\s*近\s*[1一]\s*[天日]\s*·[^】]*短视频[^】]*】/.test(norm(reason));
@@ -150,11 +206,11 @@ export const Engine = (() => {
       reason,decision:read('decision'),sales:read('sales'),url:read('url'),image:read('image'),
       salePrice:metricRange(read('salePrice')),intro:read('intro'),qty24h:metricRange(read('qty24h')),previous24h:metricRange(read('previous24h')),
       statsEnd:read('statsEnd'),peerPlay:read('peerPlay'),reviewSummary:read('reviewSummary'),
-      productId:read('productId'),estimatedPrice:amount(read('estimatedPrice')),
-      compassWindows,compassDetails,
+      productId:read('productId'),estimatedPrice:amount(read('estimatedPrice')),compassPriceBand:compassPriceBand(compassDetails),
+      compassWindows:mergedWindows,compassDetails,compassRankRaw:compassBinding.metrics,compassRankBindingIssue:compassBinding.issue,
       commissionRaw:read('commission'),positiveRateRaw:read('positiveRate'),influencerRaw:read('influencer'),flagshipRaw:read('flagship'),
       seriesRaw:read('series')||detailSeries(compassDetails),purchasePriceRaw:read('purchasePrice'),videoCountRaw:read('videoCount'),contentHeatRaw:read('contentHeat'),
-      sourcePage:read('sourcePage')||Object.entries(compassWindows??{}).filter(([,v]:[string,any])=>Number.isInteger(v.sourcePage)&&v.sourcePage>0).map(([k,v]:[string,any])=>`${k} 第${v.sourcePage}页`).join('；'),livePriceRaw:read('livePrice'),liveUrlRaw:read('liveUrl'),liveSpecRaw:read('liveSpec'),
+      sourcePage:read('sourcePage')||windowPageText(mergedWindows),livePriceRaw:read('livePrice'),liveUrlRaw:read('liveUrl'),liveSpecRaw:read('liveSpec'),
       pddPriceRaw:read('pddPrice'),pddUrlRaw:read('pddUrl'),pddSpecRaw:read('pddSpec'),specRaw:read('spec'),sourceNoteRaw:read('sourceNote'),
       commissionRawSource:originSourceFor('commission'),positiveRateRawSource:originSourceFor('positiveRate'),influencerRawSource:originSourceFor('influencer'),...origin};
   }
@@ -185,7 +241,7 @@ export const Engine = (() => {
     // sourceRow 必须在合并后仍全局唯一（下游 SelectionStrategy 以它为行身份去重）；原始物理行号保留在 crossSource.origins 可追溯。
     const parsed=merged.map(({record,report},idx)=>{
       const snapshot=day(readRecord(record,'snapshot'));if(snapshot!==null)dates.add(iso(snapshot));
-      return normaliseRow(key=>readRecord(record,key),{sourceRow:idx+1,crossSource:report});
+      return normaliseRow(key=>readRecord(record,key),{sourceRow:idx+1,crossSource:report},record);
     }).filter(row=>row.name);
     if(!parsed.length)throw Error('「商品名称」列没有可用商品。');
     const mergeGroups=merged.map(m=>m.report);
@@ -198,7 +254,8 @@ export const Engine = (() => {
     const columns=snapshot.columns??[];
     const rawRows=snapshot.tables.flatMap(table=>table.rows.map((values,i)=>{
       const cells=Object.fromEntries(columns.map((key,j)=>[key,values[j+1]]));
-      return normaliseRow(key=>cells[key],{sourceRow:`${table.id}-${i+1}`,recordId:values[0],tableId:table.id,tableName:table.name});
+      const columnCells=Object.fromEntries(columns.map((key,j)=>[headerKey(key),String(values[j+1]??'')]));
+      return normaliseRow(key=>cells[key],{sourceRow:`${table.id}-${i+1}`,recordId:values[0],tableId:table.id,tableName:table.name},columnCells);
     })).filter(row=>row.name).sort((a,b)=>b.recordDate.localeCompare(a.recordDate));
     const deduped=dedupeRows(rawRows);
     return {mode:'snapshot',name:'最近测试',columns,dates:[...new Set(deduped.rows.map(row=>row.recordDate).filter(Boolean))].sort(),rows:deduped.rows,
@@ -410,10 +467,9 @@ export const Engine = (() => {
   function selectRows(data,filters,ref=today()){
     const used={category:!!filters.category,price:filters.min!==''||filters.max!=='',date:!!filters.time.kind,source:!!filters.source,
       recordDate:!!filters.recordDays,videoQty:!!filters.videoQty,videoGmv:!!filters.videoGmv,decision:!!filters.decision,store:!!filters.store};
-    const estimated=filters.priceBasis==='estimated';
-    const available=(row,key)=>key==='price'?(estimated?Number.isFinite(row.estimatedPrice):Number.isFinite(row.price)||!!(filters.includeBand&&row.priceBand)):
+    const available=(row,key)=>key==='price'?(Number.isFinite(row.price)||!!(filters.includeBand&&row.priceBand)):
       key==='videoQty'?!!row.qtyBand:key==='videoGmv'?!!row.gmvBand:key==='decision'?true:!!row[key];
-    const missing=Object.keys(used).filter(key=>used[key]&&(!(key==='price'&&estimated?data.columns.includes('estimatedPrice'):data.columns.includes(key))||!data.rows.some(row=>available(row,key))));
+    const missing=Object.keys(used).filter(key=>used[key]&&(!data.columns.includes(key==='price'?'price':key)||!data.rows.some(row=>available(row,key))));
     if(missing.length)return {missing};
     const {first,last}=interval(filters.time,ref);
     const record=interval({kind:filters.recordDays},data.mode==='snapshot'?(data.dates.at(-1)??ref):ref);
@@ -428,7 +484,7 @@ export const Engine = (() => {
         (p!==null&&(record.first!==null&&p<record.first||record.last!==null&&p>record.last)))return false;
       if(row.videoWindow===1&&(used.videoQty||used.videoGmv)){differentWindow++;return false;}
       if(Object.keys(used).some(key=>used[key]&&!available(row,key))){unusable++;return false;}
-      const band=used.price?(estimated?{lo:row.estimatedPrice,hi:row.estimatedPrice}:row.price!==null?{lo:row.price,hi:row.price}:row.priceBand):null;
+      const band=used.price?(row.price!==null?{lo:row.price,hi:row.price}:row.priceBand):null;
       if(band&&(band.lo>max||band.hi<min))return false;
       if(used.videoQty&&row.qtyBand.hi<+filters.videoQty||used.videoGmv&&row.gmvBand.hi<+filters.videoGmv)return false;
       if((band&&(band.lo<min||band.hi>max))||used.videoQty&&row.qtyBand.lo<+filters.videoQty||used.videoGmv&&row.gmvBand.lo<+filters.videoGmv){uncertain++;return false;}
@@ -437,13 +493,13 @@ export const Engine = (() => {
     return {rows,unusable,uncertain,differentWindow};
   }
   function missingMessage(missing,filters){
-    const labels={...LABEL,date:'上架日期',recordDate:'选品日期',price:filters.priceBasis==='estimated'?'估计成交均价':'精确客单价'};
+    const labels={...LABEL,date:'上架日期',recordDate:'选品日期'};
     return `当前数据缺少可用字段：${missing.map(k=>labels[k]??k).join('、')}。`+
-      (missing.includes('price')&&filters.priceBasis!=='estimated'?'可在下方切换为估计成交均价初筛（仅供复核），或移除价格条件。':'请补充对应字段后重新导入，或移除对应条件。')+
+      (missing.includes('price')?'客单价需精确值；原表有区间价的可勾选「待核价区间」扩容，或移除价格条件。':'请补充对应字段后重新导入，或移除对应条件。')+
       (missing.includes('date')?'上架日期需详情补采；采集日期不能替代上架日期。':'')+
       (missing.includes('recordDate')?'选品日期需实际选品记录，采集快照日期不能替代。':'')+
       (missing.some(k=>k==='videoQty'||k==='videoGmv')?'近7天视频指标必须来自近7天窗口。':'');
   }
-  return {csvRows,parseSeries,missingMessage,BASE,LABEL,SOURCES,DECISIONS,norm,day,today,iso,shift,qty,amount,metricRange,threshold,parseCSV,fromSnapshot,demo,rulesDemo,csvTemplate,acceptanceSampleCsv,priceFrom,timeFrom,interpret,interval,selectRows};
+  return {csvRows,parseSeries,missingMessage,BASE,LABEL,SOURCES,DECISIONS,norm,day,today,iso,shift,qty,amount,metricRange,threshold,parseCSV,fromSnapshot,demo,rulesDemo,csvTemplate,acceptanceSampleCsv,priceFrom,timeFrom,interpret,interval,selectRows,compassPriceBand};
 })();
   

@@ -8,6 +8,7 @@ import {
 import {
   ArrowDownUp,
   ArrowRight,
+  BarChart3,
   Check,
   ChevronRight,
   Database,
@@ -16,7 +17,6 @@ import {
   FolderCheck,
   History,
   Layers3,
-  Package,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -37,7 +37,6 @@ import {
   metricValue,
   formatMetric,
   buildReport,
-  reportMarkdown,
   observedWeekTrend,
   datasetCategories,
   availableMetricWindows,
@@ -49,6 +48,24 @@ import {
   type MetricWindow,
 } from './recommendation-model';
 import './recommendation.css';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+import { getRankProductDisplay } from './rank-product';
+import { recommendationMarketCsv } from './recommendation-market-csv';
+import {
+  RankPriceBand,
+  RankProductDetailPanel,
+  RankProductId,
+  RankProductThumb,
+} from './RankProductDetails';
+import {
+  CompassRankWorkspace,
+  readCompassRankRows,
+} from './CompassRankWorkspace';
+import type { CompassRankSourceRow } from './compass-rank-model';
+import ServiceReportView from './service-report/ServiceReportView';
+import { buildServiceReport } from './service-report/model';
+import { serviceReportCsv, serviceReportMarkdown } from './service-report/markdown';
+import { isServiceReport, type ServiceReport } from './service-report/types';
 
 type PoolEntry = {
   key: string;
@@ -72,6 +89,7 @@ type SavedReport = {
   createdAt: string;
   markdown: string;
   entries?: PoolEntry[];
+  serviceReport?: ServiceReport;
 };
 const POOL_KEY = 'selection-workbench.recommendation-pool.v1';
 const REPORT_KEY = 'selection-workbench.recommendation-reports.v1';
@@ -113,19 +131,6 @@ function isPoolEntry(entry: any): entry is PoolEntry {
     typeof entry.conditions.excludeFlagship === 'boolean'
   );
 }
-function safeUrl(value: unknown) {
-  if (typeof value !== 'string') return '';
-  try {
-    const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) &&
-      !url.username &&
-      !url.password
-      ? url.href
-      : '';
-  } catch {
-    return '';
-  }
-}
 function dateLabel(value: string) {
   return new Date(value).toLocaleString('zh-CN', {
     timeZone: 'Asia/Shanghai',
@@ -140,60 +145,15 @@ const windowLabel = (value: MetricWindow) =>
   WINDOW_OPTIONS.find((option) => option.value === value)?.label ?? value;
 const criterionLabel = (value: Criterion) =>
   RANK_OPTIONS.find((option) => option.value === value)?.label ?? value;
-function download(text: string, name: string) {
+function download(text: string, name: string, mime = 'text/markdown;charset=utf-8') {
   const url = URL.createObjectURL(
-    new Blob([text], { type: 'text/markdown;charset=utf-8' }),
+    new Blob([text], { type: mime }),
   );
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-function Price({
-  item,
-  conditions,
-}: {
-  item: Candidate;
-  conditions: Conditions;
-}) {
-  const exact = metricValue(
-    item.row,
-    'price',
-    conditions.window,
-    conditions.priceBasis,
-    true,
-  );
-  return (
-    <span>
-      {formatMetric(exact, 'price')}
-      <small>
-        {conditions.priceBasis === 'estimated'
-          ? '估计成交均价 · 待核'
-          : exact && exact.lo !== exact.hi
-            ? '价格区间 · 待核'
-            : '客单价'}
-      </small>
-    </span>
-  );
-}
-function ProductImage({ row }: { row: any }) {
-  const src = safeUrl(row.image);
-  const [failed, setFailed] = useState(false);
-  return src && !failed ? (
-    <img
-      src={src}
-      alt={row.name}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-    />
-  ) : (
-    <div className="rec-image-placeholder">
-      <Package aria-hidden="true" />
-      <span>暂无商品图</span>
-    </div>
-  );
 }
 function facts(item: Candidate, conditions: Conditions, criterion: Criterion) {
   const value = metricValue(
@@ -203,6 +163,11 @@ function facts(item: Candidate, conditions: Conditions, criterion: Criterion) {
     conditions.priceBasis,
     conditions.includeBand,
   );
+  if (criterion === 'price' && !value) {
+    const display = getRankProductDisplay(item.row, conditions.window);
+    if (display.priceBand)
+      return `未提供精确客单价；卡片商品价格带 ${display.priceBandText} 仅用于价格范围判断，不参与客单价排序。`;
+  }
   if (!value) return `缺少${criterionLabel(criterion)}，保留待核，未据此推荐。`;
   if (criterion === 'newOnRank')
     return value.lo === 1
@@ -258,6 +223,7 @@ export default function RecommendationWorkspace() {
   const [report, setReport] = useState<SavedReport | null>(null);
   const [reportHistory, setReportHistory] = useState(false);
   const [hasAdvanced, setHasAdvanced] = useState(false);
+  const [showRank, setShowRank] = useState(false);
   const windowChosenByUser = useRef(false);
   const previousImportRevision = useRef<number | null>(null);
   const detailDialog = useRef<HTMLDialogElement>(null);
@@ -272,6 +238,10 @@ export default function RecommendationWorkspace() {
   );
   const availableWindows = useMemo(
     () => availableMetricWindows(snapshot.data?.rows ?? []),
+    [snapshot.data],
+  );
+  const compassRows = useMemo<CompassRankSourceRow[]>(
+    () => readCompassRankRows(snapshot.data),
     [snapshot.data],
   );
   const currentKeys = useMemo(
@@ -373,7 +343,7 @@ export default function RecommendationWorkspace() {
         (!Number.isFinite(Number(selectedConditions.max)) ||
           Number(selectedConditions.max) < 0))
     ) {
-      setNotice('请填写有效的非负客单价。');
+      setNotice('请填写有效的非负商品价格。');
       return;
     }
     if (
@@ -381,7 +351,7 @@ export default function RecommendationWorkspace() {
       selectedConditions.max !== '' &&
       Number(selectedConditions.min) > Number(selectedConditions.max)
     ) {
-      setNotice('最低客单价不能高于最高客单价。');
+      setNotice('最低商品价格不能高于最高商品价格。');
       return;
     }
     if (!data) {
@@ -486,10 +456,7 @@ export default function RecommendationWorkspace() {
       return;
     }
     const generatedAt = new Date().toISOString();
-    const built = buildReport({
-      generatedAt,
-      conditions: run?.conditions ?? conditions,
-      entries: reportEntries.map((entry) => {
+    const selectedEntries: PoolEntry[] = structuredClone(reportEntries.map((entry) => {
         const current = snapshot.items.find(
           (item) => productKey(item.row) === entry.key,
         );
@@ -505,17 +472,23 @@ export default function RecommendationWorkspace() {
               },
             }
           : entry;
-      }),
+      }));
+    const built = buildReport({
+      generatedAt,
+      conditions: run?.conditions ?? conditions,
+      entries: selectedEntries,
       datasetName: run?.datasetName ?? '小盘已选快照',
       datasetMode: run?.datasetMode ?? 'snapshot',
       scopeNote: `小盘共 ${pool.length} 款；按搜索、销量和 GMV 下限细筛后，选中 ${reportEntries.length} 款。小盘记录为参考时保存的快照，逐品标明原筛选条件。`,
     });
-    const next = {
+    const serviceReport = buildServiceReport(built, selectedEntries, poolSearch);
+    const next: SavedReport = {
       id: generatedAt,
-      title: `选品报告 · ${reportEntries.length} 款`,
+      title: `选品报告 · ${serviceReport.header.selectedCount} 款`,
       createdAt: generatedAt,
-      markdown: reportMarkdown(built),
-      entries: structuredClone(reportEntries),
+      markdown: serviceReportMarkdown(serviceReport, built),
+      entries: selectedEntries,
+      serviceReport,
     };
     setReport(next);
     setReportHistory(false);
@@ -567,6 +540,9 @@ export default function RecommendationWorkspace() {
       )
     : null;
   const displayConditions = run?.conditions ?? conditions;
+  const focusDisplay = focus
+    ? getRankProductDisplay(focus.item.row, focus.conditions.window)
+    : null;
   const windowDates = [
     ...new Set(
       filtered.items
@@ -579,15 +555,16 @@ export default function RecommendationWorkspace() {
   ];
   return (
     <main className="rec-workspace">
-      <header className="rec-topbar">
-        <a className="rec-brand" href="#recommendation-market">
+      <div className="compass-home" hidden={showRank} inert={showRank}>
+        <header className="rec-topbar">
+        <UniversalLink className="rec-brand" to="#recommendation-market">
           <span>
             <Layers3 />
           </span>
           <b>
-            选品工作台<small>发现机会，逐品判断</small>
+            选品工作台
           </b>
-        </a>
+        </UniversalLink>
         <nav aria-label="工作台工具">
           <button type="button" onClick={() => recommendationBridge.openData()}>
             <Database />
@@ -614,11 +591,28 @@ export default function RecommendationWorkspace() {
       </header>
       <section className="rec-heading">
         <div>
-          <p className="rec-eyebrow">DAILY SELECTION</p>
-          <h1>今天，发现值得做的商品。</h1>
-          <p>按类目与价格找到候选，留下值得参考的一批，再核实每一个选择。</p>
+          <h1>今日选品</h1>
         </div>
-        <div className="rec-date">
+        <div className="rec-heading-actions">
+          <div className="rec-rank-entry">
+          <button
+            type="button"
+            className="rec-primary"
+            aria-label="打开罗盘短视频榜对照视图"
+            onClick={() => {
+              if (!snapshot.data) {
+                recommendationBridge.openData('collect');
+                return;
+              }
+              setShowRank(true);
+            }}
+          >
+            <BarChart3 />
+            罗盘短视频榜
+          </button>
+
+          </div>
+          <div className="rec-date">
           <span>
             {new Date().toLocaleDateString('zh-CN', {
               timeZone: 'Asia/Shanghai',
@@ -626,7 +620,7 @@ export default function RecommendationWorkspace() {
               day: 'numeric',
             })}
           </span>
-          <small>今日生成 · 数据口径单独标注</small>
+          </div>
         </div>
       </section>
       <form
@@ -637,9 +631,9 @@ export default function RecommendationWorkspace() {
         }}
       >
         <label className="rec-category">
-          <span>商品类目</span>
+          <span>本批商品类目</span>
           <select
-            aria-label="商品类目"
+            aria-label="本批商品类目"
             value={conditions.category}
             disabled={!categoryOptions.length}
             onChange={(event) =>
@@ -661,15 +655,15 @@ export default function RecommendationWorkspace() {
           </select>
         </label>
         <fieldset className="rec-price">
-          <legend>客单价范围</legend>
+          <legend>商品价格范围</legend>
           <div>
             <span>¥</span>
             <input
-              aria-label="最低客单价"
+              aria-label="最低商品价格"
               type="number"
               min="0"
               step="any"
-              placeholder="最低"
+              placeholder="最低（不限）"
               value={conditions.min}
               onChange={(event) =>
                 updateConditions({ min: event.target.value })
@@ -677,11 +671,11 @@ export default function RecommendationWorkspace() {
             />
             <i>—</i>
             <input
-              aria-label="最高客单价"
+              aria-label="最高商品价格"
               type="number"
               min="0"
               step="any"
-              placeholder="最高"
+              placeholder="最高（不限）"
               value={conditions.max}
               onChange={(event) =>
                 updateConditions({ max: event.target.value })
@@ -721,32 +715,6 @@ export default function RecommendationWorkspace() {
         </button>
         {hasAdvanced && (
           <div className="rec-advanced">
-            <label>
-              价格口径
-              <select
-                aria-label="价格口径"
-                value={conditions.priceBasis}
-                onChange={(event) =>
-                  updateConditions({
-                    priceBasis: event.target.value as Conditions['priceBasis'],
-                  })
-                }
-              >
-                <option value="exact">精确客单价</option>
-                <option value="estimated">估计成交均价（待核）</option>
-              </select>
-            </label>
-            <label className="rec-check">
-              <input
-                type="checkbox"
-                checked={conditions.includeBand}
-                disabled={conditions.priceBasis === 'estimated'}
-                onChange={(event) =>
-                  updateConditions({ includeBand: event.target.checked })
-                }
-              />
-              纳入完整落在价格范围内的区间价
-            </label>
             <label className="rec-check">
               <input
                 type="checkbox"
@@ -758,7 +726,7 @@ export default function RecommendationWorkspace() {
               排除品牌旗舰店商品
             </label>
             <p>
-              只排除已识别的旗舰店；状态未知保留待核。估计成交均价用于初筛，不作为真实售价或利润核算依据。
+              价格带须完整落入范围，含边界。
             </p>
           </div>
         )}
@@ -794,12 +762,34 @@ export default function RecommendationWorkspace() {
         >
           <div className="rec-section-heading">
             <div>
-              <p className="rec-eyebrow">01 / 发现候选</p>
               <h2>
                 今日推荐大盘 <span>{run ? filtered.items.length : '—'}</span>
               </h2>
             </div>
-            {run && <small>{dateLabel(run.generatedAt)} 生成</small>}
+            <div className="rec-market-export-actions">
+              {run && <small>{dateLabel(run.generatedAt)} 生成</small>}
+              <button
+                type="button"
+                className="rec-secondary"
+                disabled={!run || !sorted.length}
+                onClick={() => {
+                  if (!run || !sorted.length) return;
+                  const date = new Intl.DateTimeFormat('sv-SE', {
+                    timeZone: 'Asia/Shanghai',
+                    year: 'numeric', month: '2-digit', day: '2-digit',
+                  }).format(new Date());
+                  download(
+                    recommendationMarketCsv(sorted, run.conditions.window),
+                    `今日推荐大盘_${date}.csv`,
+                    'text/csv;charset=utf-8',
+                  );
+                  setNotice(`已导出当前大盘完整列表 ${sorted.length} 款，包含尚未翻到的批次。`);
+                }}
+              >
+                <Download />
+                导出 CSV
+              </button>
+            </div>
           </div>
           <div className="rec-rank-tabs" role="group" aria-label="排行标准">
             {RANK_OPTIONS.map((option) => (
@@ -850,30 +840,36 @@ export default function RecommendationWorkspace() {
           {run && (
             <div className="rec-scope">
               <span>
-                {displayConditions.category || '全部类目'} · ¥
-                {displayConditions.min || '0'}—{displayConditions.max || '不限'}{' '}
-                ·{' '}
-                {displayConditions.priceBasis === 'estimated'
-                  ? '估计均价'
-                  : displayConditions.includeBand
-                    ? '客单价（含平台价格区间，待核）'
-                    : '精确客单价'}
+                {displayConditions.category || '全部类目'} · 商品价格{' '}
+                {displayConditions.min === ''
+                  ? '不限'
+                  : `¥${displayConditions.min}`}
+                —
+                {displayConditions.max === ''
+                  ? '不限'
+                  : `¥${displayConditions.max}`}
+                {' '}· 按卡片商品价格带完整落入
               </span>
               <span>
                 {windowDates.length
                   ? `已提供的统计范围：${windowDates.join('；')}`
                   : '统计起止日期未提供，需核实数据新鲜度'}
               </span>
-              <span>
-                当前数据中的候选范围，非罗盘全量大盘。
+              {(filtered.diagnostics.missingPrice > 0 ||
+                filtered.diagnostics.uncertainPrice > 0 ||
+                filtered.diagnostics.excludedFlagship > 0 ||
+                displayConditions.excludeFlagship ||
+                filtered.items.some((item) => {
+                  const w = item.row.compassWindows?.[displayConditions.window]?.window;
+                  return !w?.begin || !w?.end;
+                }) || windowDates.length > 1) && <span>
                 {filtered.diagnostics.missingPrice > 0 &&
-                  ` ${filtered.diagnostics.missingPrice} 款缺少所选价格字段；`}
+                  ` ${filtered.diagnostics.missingPrice} 款缺少可比较的商品价格（不计为0）；`}
                 {filtered.diagnostics.uncertainPrice > 0 &&
-                  ` ${filtered.diagnostics.uncertainPrice} 款价格区间无法确认匹配；`}
+                  ` ${filtered.diagnostics.uncertainPrice} 款商品价格区间未完整落入所选范围；`}
                 {filtered.diagnostics.excludedFlagship > 0 &&
                   ` 已排除 ${filtered.diagnostics.excludedFlagship} 款旗舰店；`}
-                {filtered.diagnostics.unknownFlagship > 0 &&
-                  ` ${filtered.diagnostics.unknownFlagship} 款旗舰店状态待核。`}
+                {displayConditions.excludeFlagship && ' 未知状态保留。'}
                 {filtered.items.some((item) => {
                   const w =
                     item.row.compassWindows?.[displayConditions.window]?.window;
@@ -881,7 +877,7 @@ export default function RecommendationWorkspace() {
                 }) && ' 部分商品缺少统计起止日期。'}
                 {windowDates.length > 1 &&
                   ' 含不同统计日期，逐品核对后再比较。'}
-              </span>
+              </span>}
             </div>
           )}
           {!run ? (
@@ -891,19 +887,12 @@ export default function RecommendationWorkspace() {
               </span>
               <h3>
                 {snapshot.data
-                  ? '数据已就绪，开始今天的选品'
-                  : '从你的类目和价格带开始'}
+                  ? '尚未生成推荐'
+                  : '尚未载入商品数据'}
               </h3>
               <p>
-                生成后按不同排行看一批候选。值得参考的进入小盘，不合适的换下一批。
+                {snapshot.data ? '选择类目和价格后生成推荐。' : '请先连接罗盘或导入商品数据。'}
               </p>
-              <div className="rec-empty-flow">
-                <span>选择条件</span>
-                <ArrowRight />
-                <span>参考一批</span>
-                <ArrowRight />
-                <span>逐品细筛</span>
-              </div>
               <button
                 type="button"
                 className="rec-primary"
@@ -929,9 +918,9 @@ export default function RecommendationWorkspace() {
                       filtered.diagnostics.excludedCategory > 0
                         ? `${filtered.diagnostics.excludedCategory} 款不属于所选类目。` : '',
                       filtered.diagnostics.missingPrice > 0
-                        ? `${filtered.diagnostics.missingPrice} 款缺少所选价格，无法确认是否符合价格范围。` : '',
+                        ? `${filtered.diagnostics.missingPrice} 款缺少可比较的商品价格，无法确认是否符合价格范围（缺价不当作0）。` : '',
                       filtered.diagnostics.uncertainPrice > 0
-                        ? `${filtered.diagnostics.uncertainPrice} 款价格区间跨越筛选边界。` : '',
+                        ? `${filtered.diagnostics.uncertainPrice} 款商品价格区间未完整落入所选范围。` : '',
                       filtered.diagnostics.priceOutOfRange > 0
                         ? `${filtered.diagnostics.priceOutOfRange} 款价格不在所选范围内。` : '',
                       filtered.diagnostics.excludedFlagship > 0
@@ -964,11 +953,16 @@ export default function RecommendationWorkspace() {
           ) : (
             <>
               <div className="rec-product-grid">
-                {batch.map((item, index) => (
+                {batch.map((item, index) => {
+                  const display = getRankProductDisplay(
+                    item.row,
+                    displayConditions.window,
+                  );
+                  return (
                   <article className="rec-product" key={productKey(item.row)}>
                     <div className="rec-product-head">
                       <div className="rec-thumb">
-                        <ProductImage row={item.row} />
+                        <RankProductThumb display={display} alt={item.row.name} />
                         <span>
                           {String(
                             ((session?.page ?? 1) - 1) * 6 + index + 1,
@@ -981,43 +975,30 @@ export default function RecommendationWorkspace() {
                         </p>
                         <h3 title={item.row.name}>{item.row.name}</h3>
                         <p className="rec-shop">
-                          {item.row.store || '店铺未提供'}
+                          {display.shopName || '店铺未提供'}
                         </p>
+                        <RankProductId display={display} />
                       </div>
                     </div>
                     <div className="rec-product-metrics">
-                      <Price item={item} conditions={displayConditions} />
                       <span>
-                        {formatMetric(
-                          metricValue(
-                            item.row,
-                            'gmv',
-                            displayConditions.window,
-                          ),
-                          'gmv',
-                        )}
+                        {display.rankText}
+                        <small>榜单排名</small>
+                      </span>
+                      <span>
+                        {display.gmvText}
                         <small>
-                          GMV · {windowLabel(displayConditions.window)}
+                          GMV
                         </small>
                       </span>
                       <span>
-                        {formatMetric(
-                          metricValue(
-                            item.row,
-                            'qty',
-                            displayConditions.window,
-                          ),
-                          'qty',
-                        )}
+                        {display.qtyText}
                         <small>
-                          销量 · {windowLabel(displayConditions.window)}
+                          销量
                         </small>
                       </span>
                     </div>
-                    <p className="rec-reason">
-                      <span>参考依据</span>
-                      {facts(item, displayConditions, criterion)}
-                    </p>
+                    <RankPriceBand display={display} compact />
                     <div className="rec-product-footer">
                       <span className="rec-pending">
                         {item.flagship == null
@@ -1049,11 +1030,11 @@ export default function RecommendationWorkspace() {
                       </span>
                     )}
                   </article>
-                ))}
+                  );
+                })}
               </div>
               <div className="rec-batch-actions">
                 <div>
-                  <b>这一批值得参考吗？</b>
                   <small>
                     第 {session?.page ?? 1} 批 · {batch.length} 款 · 尚有{' '}
                     {remaining} 款未看
@@ -1084,16 +1065,12 @@ export default function RecommendationWorkspace() {
         <aside className="rec-pool" aria-label="小盘细筛">
           <div className="rec-section-heading">
             <div>
-              <p className="rec-eyebrow">02 / 逐品判断</p>
               <h2>
                 我的小盘 <span>{pool.length}</span>
               </h2>
             </div>
             <FolderCheck />
           </div>
-          <p className="rec-pool-description">
-            保留值得继续的商品，报告只收录细筛后勾选的项。
-          </p>
           {pool.length > 0 ? (
             <>
               <label className="rec-pool-search">
@@ -1182,7 +1159,7 @@ export default function RecommendationWorkspace() {
                       <small>
                         {isBlocked(entry)
                           ? '已确认禁入 · 不纳入报告'
-                          : `${windowLabel(entry.conditions.window)} · 已选时快照`}
+                          : windowLabel(entry.conditions.window)}
                       </small>
                       {entry.note && (
                         <small className="rec-pool-note">{entry.note}</small>
@@ -1212,8 +1189,8 @@ export default function RecommendationWorkspace() {
           ) : (
             <div className="rec-pool-empty">
               <Layers3 />
-              <h3>把第一批候选留在这里</h3>
-              <p>点击“参考本批”后，逐品查看证据、取消不合适的商品。</p>
+              <h3>小盘暂无商品</h3>
+              <p>点击大盘“参考本批，加入小盘”添加商品。</p>
             </div>
           )}
           <div className="rec-pool-bottom">
@@ -1233,27 +1210,19 @@ export default function RecommendationWorkspace() {
               生成详细选品报告
               <ArrowRight />
             </button>
-            <small>
-              报告后进入客户报价与上线决策。小盘与记录保存在当前浏览器。
-            </small>
           </div>
         </aside>
       </div>
-      <footer className="rec-footer">
-        <span>候选的价值来自证据，缺数会明确标记。</span>
-        <span>发现 → 参考 → 细筛 → 报告 → 报价与决定</span>
-      </footer>
       <dialog
         ref={detailDialog}
         className="rec-detail-dialog"
         aria-labelledby="rec-detail-title"
         onClose={() => setFocus(null)}
       >
-        {focus && (
+        {focus && focusDisplay && (
           <>
             <header className="rec-dialog-header">
               <div>
-                <p className="rec-eyebrow">单品判断</p>
                 <h2 id="rec-detail-title">{focus.item.row.name}</h2>
               </div>
               <button
@@ -1268,53 +1237,25 @@ export default function RecommendationWorkspace() {
             <div className="rec-detail-body">
               <div className="rec-detail-overview">
                 <div className="rec-detail-image">
-                  <ProductImage row={focus.item.row} />
+                  <RankProductThumb
+                    display={focusDisplay}
+                    alt={focus.item.row.name}
+                  />
                 </div>
                 <div>
                   <p>
                     {focus.item.row.category || '类目待核'} ·{' '}
-                    {focus.item.row.store || '店铺待核'}
+                    {focusDisplay.shopName || '店铺待核'}
                   </p>
-                  <div className="rec-detail-price">
-                    <Price item={focus.item} conditions={focus.conditions} />
-                  </div>
-                  {safeUrl(focus.item.row.url) && (
-                    <a
-                      href={safeUrl(focus.item.row.url)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      打开商品来源 ↗
-                    </a>
-                  )}
+                  <RankPriceBand display={focusDisplay} />
+                  <RankProductId display={focusDisplay} />
                 </div>
               </div>
               <section>
                 <h3>为什么进入这一批</h3>
                 <p>{facts(focus.item, focus.conditions, focus.criterion)}</p>
-                <p>
-                  这是候选线索，是否值得跟做仍需核对同款、资质、竞争和客户报价。
-                </p>
               </section>
-              <dl className="rec-detail-facts">
-                {RANK_OPTIONS.filter((option) => option.value !== 'price').map(
-                  (option) => (
-                    <div key={option.value}>
-                      <dt>{option.label}</dt>
-                      <dd>
-                        {formatMetric(
-                          metricValue(
-                            focus.item.row,
-                            option.value,
-                            focus.conditions.window,
-                          ),
-                          option.value,
-                        )}
-                      </dd>
-                    </div>
-                  ),
-                )}
-              </dl>
+              <RankProductDetailPanel display={focusDisplay} />
               <section>
                 <h3>已有证据与待核项</h3>
                 {(focus.item.v03Clues?.signals ?? []).map((line: string) => (
@@ -1412,7 +1353,7 @@ export default function RecommendationWorkspace() {
       </dialog>
       <dialog
         ref={reportDialog}
-        className="rec-report-dialog"
+        className={`rec-report-dialog ${isServiceReport(report?.serviceReport) ? 'rec-report-dialog-v2' : ''}`}
         aria-labelledby="rec-report-title"
         onClose={() => {
           setReport(null);
@@ -1421,7 +1362,6 @@ export default function RecommendationWorkspace() {
       >
         <header className="rec-dialog-header">
           <div>
-            <p className="rec-eyebrow">03 / 形成判断</p>
             <h2 id="rec-report-title">
               {reportHistory ? '已保存的选品报告' : report?.title}
             </h2>
@@ -1490,17 +1430,27 @@ export default function RecommendationWorkspace() {
                   {notice}
                 </span>
               </div>
-              <article className="rec-report-content">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {report.markdown}
-                </ReactMarkdown>
-              </article>
+              {isServiceReport(report.serviceReport) ? (
+                <ServiceReportView
+                  report={report.serviceReport}
+                  onDownloadDetails={() => {
+                    if (!isServiceReport(report.serviceReport)) return;
+                    download(
+                      serviceReportCsv(report.serviceReport),
+                      `选品商品明细_${report.createdAt.slice(0, 10)}.csv`,
+                      'text/csv;charset=utf-8',
+                    );
+                  }}
+                />
+              ) : (
+                <article className="rec-report-content">
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                    {report.markdown}
+                  </ReactMarkdown>
+                </article>
+              )}
               <section className="rec-report-followup">
-                <h3>下一步：客户报价与上线决定</h3>
-                <p>
-                  报告只汇总选品依据。获得报价并完成自检后，再核算 ROI
-                  和记录上线决定。
-                </p>
+                <h3>客户报价与上线决定</h3>
                 {(report.entries ?? []).map((entry) => (
                   <div key={entry.key}>
                     <span>{entry.item.row.name}</span>
@@ -1523,6 +1473,15 @@ export default function RecommendationWorkspace() {
           )
         )}
       </dialog>
+      </div>
+      {showRank && (
+        <CompassRankWorkspace
+          key={`compass-rank-${snapshot.dataImportRevision}`}
+          rows={compassRows}
+          onClose={() => setShowRank(false)}
+          onOpenData={(mode) => recommendationBridge.openData(mode)}
+        />
+      )}
     </main>
   );
 }

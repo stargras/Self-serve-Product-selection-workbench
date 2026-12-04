@@ -4,6 +4,8 @@ import { Engine } from './engine';
 import { SelectionStrategy, ANALYSIS_FIELDS, STRATEGY_DIMENSIONS } from './selection-strategy';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { WorkbenchSource } from './data-source';
+import { parseCollectorImport } from './collector/collector-import.ts';
+import { registerCollectionCommand } from './collector/collector-adapter.ts';
 import { bindRecommendationBridge, publishRecommendationSnapshot } from './recommendation-bridge';
 import {
   createDefaultConfig, validateConfig, evaluateProducts, evaluateProduct, configFingerprint, configFingerprintShort, workbenchRuleSignature,
@@ -26,12 +28,19 @@ const hasOwn = (obj: object, key: PropertyKey): boolean =>
 
 export interface WorkbenchCommandApi {
   submitFilters: () => void;
+  // 采集并载入工作台数据（新旧采集共用唯一 loader）：成功走 setData 与推荐快照，
+  // 失败 reject 并保留原数据，供新版店铺采集 await 后展示内联错误。
+  loadCollection: () => Promise<void>;
 }
+
+const collectionNotReady = (): Promise<void> =>
+  Promise.reject(new Error('工作台尚未就绪，请稍后重试。'));
 
 // 模块级稳定执行入口：引擎挂载后指向当前实例的提交函数，未挂载/已销毁时为 no-op，
 // 供 React 层按钮 onClick / 表单 onSubmit 显式调用，不依赖具体节点的命令式监听是否生效。
 export const workbenchCommand: WorkbenchCommandApi = {
   submitFilters: () => undefined,
+  loadCollection: collectionNotReady,
 };
 
 export function initWorkbench(): () => void {
@@ -53,7 +62,7 @@ const on = (el: any, type: string, fn: any, opts?: boolean | AddEventListenerOpt
 };
 const T = Engine;
 const extraFields=['source','recordDays','videoQty','videoGmv','decision','store'];
-const blank = () => ({category:'',min:'',max:'',time:{kind:'',from:'',to:''},...Object.fromEntries(extraFields.map(key=>[key,''])),includeBand:false,priceBasis:'exact'});
+const blank = () => ({category:'',min:'',max:'',time:{kind:'',from:'',to:''},...Object.fromEntries(extraFields.map(key=>[key,''])),includeBand:false});
 const state: any = {draft:blank(), marks:{}, data:null, aliases:[], queue:[], notes:[], applied:[], active:false, output:null, importId:0, shown:12,reviews:new Map(),reviewTarget:null,selectionRun:null,charts:null,singleTarget:null,
   view:'input',wizardStep:1,picked:new Map(),pickedResult:null,sourceRun:null,workJob:null,workSummary:'',decisions:new Map(),decisionTarget:null,libraryError:'',fiveDimEdits:new Map(),fiveDimTarget:null,profitEdits:new Map(),reportEdits:new Map(),
   ruleMode:'basic' as WorkbenchRuleMode, ruleConfig:createDefaultConfig() as RuleConfig, ruleConfigDraft:createDefaultConfig() as RuleConfig, ruleConfigDirty:false,
@@ -106,7 +115,7 @@ function extraLabel(key,value){
 // 统一条件签名：基础草稿 + 旗舰店排除开关，用于 AI 任务有效性校验。
 function filterSignature(){return JSON.stringify({draft:state.draft,excludeFlagship:!!state.excludeFlagship});}
 function tags(){
-  const d=state.draft;return [d.category&&`类目 · ${d.category}`,(d.min!==''||d.max!=='')&&`${d.priceBasis==='estimated'?'估计成交均价（待核）':'客单价'} · ${priceLabel(d)}${d.includeBand&&d.priceBasis!=='estimated'?'（含待核价区间）':''}`,d.time.kind&&`上架 · ${timeLabel(d.time)}`,
+  const d=state.draft;return [d.category&&`类目 · ${d.category}`,(d.min!==''||d.max!=='')&&`客单价 · ${priceLabel(d)}${d.includeBand?'（含待核价区间）':''}`,d.time.kind&&`上架 · ${timeLabel(d.time)}`,
     ...extraFields.map(key=>d[key]&&`${T.LABEL[key]} · ${extraLabel(key,d[key])}`),state.excludeFlagship&&'排除 · 品牌旗舰店'].filter(Boolean);
 }
 function renderDraft(){
@@ -128,10 +137,8 @@ function renderDraft(){
   $('source').replaceChildren(option('来源不限',''),...sources.map(value=>option(value,value)));
   for(const key of extraFields)$(key).value=d[key];
   $('includeBand').checked=d.includeBand;
-  $('includeBand').disabled=d.priceBasis==='estimated';
-  $('price-basis').value=d.priceBasis??'exact';
   const rows=state.data?.rows??[];
-  $('price-coverage').textContent=rows.length?`当前 ${rows.length} 条：精确客单价 ${rows.filter(r=>Number.isFinite(r.price)).length} 条；估计成交均价 ${rows.filter(r=>Number.isFinite(r.estimatedPrice)).length} 条。估算口径仅用于初筛，不作为利润测算的真实售价。`:'载入数据后显示价格字段覆盖情况。';
+  $('price-coverage').textContent=rows.length?`当前 ${rows.length} 条：精确客单价 ${rows.filter(r=>Number.isFinite(r.price)).length} 条；原表价区间 ${rows.filter(r=>r.priceBand).length} 条；罗盘价格带 ${rows.filter(r=>r.compassPriceBand).length} 条。价区间仅在勾选时作为待核候选纳入，不参与精确筛选。`:'载入数据后显示价格字段覆盖情况。';
   $('remove-missing').hidden=state.output?.type!=='missing';
   for(const field of ['category','price','time',...extraFields])$(`mark-${field}`).textContent=state.marks[field]??'';
   const values=tags();
@@ -336,7 +343,6 @@ function readLeft(field){
 for(const [id,field] of Object.entries({category:'category',min:'price',max:'price',time:'time',from:'time',to:'time',...Object.fromEntries(extraFields.map(key=>[key,key]))})){
   on($(id),$(id).tagName==='SELECT'?'change':'input',()=>readLeft(field));
 }
-on($('price-basis'), 'change',()=>{state.draft.priceBasis=$('price-basis').value;invalidate();renderDraft();note('field-note','价格筛选口径已切换，请重新生成候选。');});
 on($('remove-missing'), 'click',()=>{
   const missing=state.output?.missing??[];
   for(const key of missing){
@@ -687,7 +693,7 @@ function renderData(){
   $('snapshot-origin').hidden=data?.mode!=='snapshot';
   $('query-batch').textContent=data?`${data.name} · ${data.rows.length} 条记录${data.mode==='snapshot'?' · 历史快照':data.mode==='demo'?' · 虚构演示':' · '+(data.dates.at(-1)?`数据日期 ${data.dates.at(-1)}`:'未提供批次日期')}`:'尚无数据。可复制条件，或导入经授权的罗盘 CSV。';
   badge.className='pill';$('remove').hidden=!data;
-  if(!data){badge.textContent='尚未导入';$('data-description').textContent='载入最近测试数据或导入有权使用的商品 CSV。';return;}
+  if(!data){badge.textContent='尚未导入';$('data-description').textContent='导入有权使用的商品 CSV，或本机采集服务「导出 JSON」的结果封装。';return;}
   const snapshot=data.dates.length===1?data.dates[0]:data.dates.length>1?`${data.dates[0]} 至 ${data.dates.at(-1)}`:'未提供';
   badge.textContent=data.mode==='snapshot'?'最近测试':data.mode==='demo'?'演示数据 · 虚构':data.mode==='enterprise'?'企业授权数据':'已导入 CSV';
   badge.classList.add(data.mode==='demo'?'badge-demo':'badge-import');
@@ -736,19 +742,33 @@ on($('file'), 'change',async()=>{
   const [file]=$('file').files;$('file').value='';
   if(!file)return;
   const current=nextDataRequest();
-  if(!/\.csv$/i.test(file.name)){showFile('请选择 .csv 文件。',true);return;}
-  if(file.size>10*1024*1024){showFile('此版支持 10 MB 以内的 CSV。请先缩小商品范围。',true);return;}
+  const extension=(/\.([a-z0-9]+)$/i.exec(file.name)?.[1]??'').toLowerCase();
+  if(extension!=='csv'&&extension!=='json'){showFile('请选择 .csv 或 .json 文件。',true);return;}
+  if(file.size>10*1024*1024){showFile('此版支持 10 MB 以内的 CSV 或 JSON。请先缩小商品范围。',true);return;}
   showFile(`正在读取 ${file.name}…`);
   try{
     const buffer=await file.arrayBuffer();
     if(current!==state.importId)return;
-    let text;
-    try{text=new TextDecoder('utf-8',{fatal:true}).decode(buffer);}
-    catch{text=new TextDecoder('gb18030',{fatal:true}).decode(buffer);}
-    const data=T.parseCSV(text,file.name);
-    if(!data.rows.length)throw new Error('CSV 中没有可用商品，请检查商品名称列及数据行。');
-    setData(data,`已导入 ${data.rows.length} 条商品${data.skipped?`，忽略 ${data.skipped} 条缺少商品名称的记录`:''}${data.duplicates?`，跨来源合并补充 ${data.duplicates} 条`:''}${data.conflictCount?`，${data.conflictCount} 项冲突已保留原值待核`:''}，已载入今日推荐大盘。`);
-  }catch(error){if(current===state.importId)showFile(`${error.message||'读取失败，请重新导出 CSV。'} 未更改现有数据。`,true);}
+    let data: ReturnType<typeof T.parseCSV>;
+    let extra='';
+    if(extension==='json'){
+      // Collector JSON is UTF-8 only; the old CSV GB18030 fallback is not applied here.
+      let text:string;
+      try{text=new TextDecoder('utf-8',{fatal:true}).decode(buffer);}
+      catch{throw new Error('JSON 需为 UTF-8 编码；未按 GB18030 兼容解析。');}
+      const imported=parseCollectorImport(text,file.name);
+      data=T.parseCSV(imported.csv,imported.name);
+      const warnings=imported.collection?.warnings;
+      if(Array.isArray(warnings)&&warnings.length)extra=` JSON 采集结果另有 ${warnings.length} 条来源警告，需逐条核对。`;
+    }else{
+      let text:string;
+      try{text=new TextDecoder('utf-8',{fatal:true}).decode(buffer);}
+      catch{text=new TextDecoder('gb18030',{fatal:true}).decode(buffer);}
+      data=T.parseCSV(text,file.name);
+    }
+    if(!data.rows.length)throw new Error('导入结果中没有可用商品，请检查商品名称列及数据行。');
+    setData(data,`已导入 ${data.rows.length} 条商品${data.skipped?`，忽略 ${data.skipped} 条缺少商品名称的记录`:''}${data.duplicates?`，跨来源合并补充 ${data.duplicates} 条`:''}${data.conflictCount?`，${data.conflictCount} 项冲突已保留原值待核`:''}${extra}，已载入今日推荐大盘。`);
+  }catch(error){if(current===state.importId)showFile(`${error.message||'读取失败，请重新导出 CSV 或 JSON。'} 未更改现有数据。`,true);}
 });
 // 粘贴 CSV → 预览 → 确认载入：预览只解析不写数据，确认后才走 setData（同步作废旧结果与 AI 任务）。
 let pendingPasteData:any=null;
@@ -791,7 +811,9 @@ on($('csv-paste-confirm'), 'click',()=>{
 // 按 ID 补数、字段覆盖率与三平台手工比价。
 const COVERAGE_FIELDS=[
   {key:'price',label:'精确客单价',filled:(r:any)=>Number.isFinite(r.price)},
-  {key:'estimatedPrice',label:'估计成交均价（待核）',filled:(r:any)=>Number.isFinite(r.estimatedPrice)},
+  {key:'price',label:'精确客单价',filled:(r:any)=>Number.isFinite(r.price)},
+  {key:'priceBand',label:'原表价区间',filled:(r:any)=>!!r.priceBand},
+  {key:'compassPriceBand',label:'罗盘价格带',filled:(r:any)=>!!r.compassPriceBand},
   {key:'date',label:'上架日期'},{key:'recordDate',label:'选品日期'},
   {key:'qtyBand',label:'近7天视频销量',filled:(r:any)=>!!r.qtyBand},
   {key:'gmvBand',label:'近7天视频销售额',filled:(r:any)=>!!r.gmvBand},
@@ -882,20 +904,34 @@ on($('snapshot-load'), 'click',loadSnapshot);
 on($('demo'), 'click',()=>{nextDataRequest();setData(T.demo(),'已载入虚构样例。可输入「想找最近上新的五金，别太贵」体验追问。');});
 on($('remove'), 'click',()=>{nextDataRequest();setData(null,'已移除商品数据，筛选条件仍可使用。');});
 WorkbenchSource.onChange(ready=>{sourceReady=ready;$('enterprise-load').hidden=!ready;publishRecommendations();});
-on($('enterprise-load'), 'click',async()=>{
+// 采集载入的唯一实现：新版店铺与旧账号都经它进入 WorkbenchSource.load → Engine.parseCSV → setData。
+// 失败时保留原数据并 reject，供新版店铺采集 await 后展示内联错误；旧按钮仍只做内联提示。
+async function runCollectionLoad():Promise<void>{
+  if(!sourceReady)throw new Error('请先连接本机服务，再采集并载入工作台。');
   const current=nextDataRequest(),controller=new AbortController();
   state.sourceRun=controller;$('enterprise-load').disabled=true;
   showFile('正在采集商品数据，请稍候…');
   try{
     const data=await WorkbenchSource.load(controller.signal);
     if(!data.rows.length)throw new Error('本次没有采集到可用商品。');
-    if(current===state.importId)setData(data,`已采集 ${data.rows.length} 条商品，已载入今日推荐大盘。`);
-  }catch{
-    if(current===state.importId)showFile('采集未完成，保留原数据。请查看在线采集中的提示。',true);
+    // 批次已更换或导入已取消：不得静默返回成功，必须让新版店铺区展示真实原因。
+    if(current!==state.importId)throw new Error('工作台数据已更换或本次导入已取消，采集结果未载入。');
+    setData(data,`已采集 ${data.rows.length} 条商品，已载入今日推荐大盘。`);
+  }catch(error){
+    const superseded=current!==state.importId;
+    const aborted=controller.signal.aborted||(error&&error.name==='AbortError');
+    if(current===state.importId)showFile(aborted?'已取消采集，工作台原数据已保留。':'采集未完成，保留原数据。请查看在线采集中的提示。',!aborted);
+    if(superseded)throw new Error('工作台数据已更换或本次导入已取消，采集结果未载入。');
+    if(aborted)throw new DOMException('已取消采集。','AbortError');
+    throw error;
   }finally{
     if(current===state.importId){state.sourceRun=null;$('enterprise-load').disabled=false;}
   }
-});
+}
+workbenchCommand.loadCollection=runCollectionLoad;
+// 采集适配器的 bridge.collect 通过此命令 await 同一条载入链路（不另建数据通道）。
+const unbindCollectionCommand=registerCollectionCommand(runCollectionLoad);
+on($('enterprise-load'), 'click',()=>{void runCollectionLoad().catch(()=>undefined);});
 on($('alias-form'), 'submit',event=>{
   event.preventDefault();
   const allowed=categories(), custom=[];
@@ -2065,10 +2101,11 @@ function card(item,mode,stage){
     }
     box.append(csDetails);
   }
-  if(row.price===null){
-    box.append(node('p',row.priceRaw||'客单价未提供'));
-    if(row.priceRaw)box.append(node('small',row.priceBand?'原表区间 · 待核实际客单价':'原表文本 · 不用于客单价筛选'));
-  }else box.append(node('p',`¥${row.price.toLocaleString('zh-CN',{maximumFractionDigits:2})}`,'good-price'));
+  if(row.compassPriceBand){
+    box.append(node('p',`价格带 ¥${row.compassPriceBand.lo.toLocaleString('zh-CN',{maximumFractionDigits:2})}–¥${row.compassPriceBand.hi.toLocaleString('zh-CN',{maximumFractionDigits:2})}`,'good-price'));
+  }else box.append(node('p','暂无价格带','good-price subtle'));
+  if(row.price!==null)box.append(node('small',`客单价 ¥${row.price.toLocaleString('zh-CN',{maximumFractionDigits:2})}`,'subtle'));
+  else if(row.priceRaw&&row.priceBand)box.append(node('small',`原表价区间 ${row.priceRaw} · 待核`,'subtle'));
   const facts=node('dl',undefined,'facts');
   const windowLabel=row.videoWindow===1?'近1天':'近7天';
   for(const [label,value] of [['店铺',row.store],['来源',row.source],['来源页',row.sourcePage],['选品日期',row.recordDate],['上架日期',row.date],[`${windowLabel}视频销量`,row.videoQty],[`${windowLabel}视频销售额`,row.videoGmv],['销量（原表）',row.sales]]){
@@ -2080,10 +2117,11 @@ function card(item,mode,stage){
   if(row.reason){
     const detail=node('details');detail.append(node('summary','查看原表选品理由','subtle'),node('p',row.reason,'evidence'));box.append(detail);
   }
-  if(row.productId||row.estimatedPrice!=null||row.compassWindows||(row.compassDetails&&Object.keys(row.compassDetails).length)){
+  if(row.productId||row.compassPriceBand||row.compassWindows||(row.compassDetails&&Object.keys(row.compassDetails).length)){
     const compass=node('div',undefined,'compass-extra');
     if(row.productId)compass.append(node('small',`商品ID：${row.productId}`,'compass-id'));
-    if(row.estimatedPrice!=null)compass.append(node('small',`估计成交均价 ¥${fmt(row.estimatedPrice)} · 区间推算，不作为精确客单价筛选`,'compass-estimate'));
+    if(row.compassPriceBand)compass.append(node('small',`价格带 ¥${row.compassPriceBand.lo.toLocaleString('zh-CN',{maximumFractionDigits:2})}–¥${row.compassPriceBand.hi.toLocaleString('zh-CN',{maximumFractionDigits:2})} · 罗盘原始数据`,'compass-estimate'));
+    else if(row.productId||row.compassWindows||row.compassDetails)compass.append(node('small','暂无价格带 · 罗盘原始数据未提供价格区间','subtle'));
     if(row.compassWindows){const windowDetail=node('details');windowDetail.append(node('summary','罗盘窗口数据','subtle'),preJson(row.compassWindows));compass.append(windowDetail);}
     if(row.compassDetails&&Object.keys(row.compassDetails).length){const detailBlock=node('details');detailBlock.append(node('summary','罗盘详情数据','subtle'),preJson(row.compassDetails));compass.append(detailBlock);}
     box.append(compass);
@@ -2568,6 +2606,8 @@ return function destroy(): void {
   listenerController.abort();v03.destroy();
   // 释放执行入口对本次实例 state/runFilters 闭包的引用，回到 no-op，避免销毁后误调旧实例。
   workbenchCommand.submitFilters=()=>undefined;
+  workbenchCommand.loadCollection=collectionNotReady;
+  unbindCollectionCommand();
   state.selectionRun?.abort();
   state.sourceRun?.abort();
   state.workJob=null;state.workSummary='';

@@ -78,3 +78,32 @@ test('未配置凭据时不向罗盘请求，网络超时与非JSON明确区分'
   await assert.rejects(c.get('rank', 'test'), { code: 'UPSTREAM_TIMEOUT' });
   await assert.rejects(client(async () => new Response('<html>login</html>')).get('rank', 'test'), { code: 'UPSTREAM_NOT_JSON' });
 });
+
+test('不同窗口独立保留价格带、视频和指标，并通过 CSV 交给工作台', async () => {
+  const c = client(async url => {
+    const realtime = new URL(url).searchParams.get('date_type') === '1';
+    const row = item();
+    row.product_info.price_bin = realtime ? '4.92-43.92' : '5-45';
+    row.product_info.image_url = 'https://example.com/product.png';
+    row.product_info.rank_change = 0;
+    row.video_list = [{ title: realtime ? '实时视频' : '周榜视频' }];
+    row.pay_amt = { value_range: [7500000, 10000000] };
+    row.product_click_cnt = { value_range: [1000, 2500] };
+    return reply(rank([row]));
+  });
+  const result = await collect({ account, categories, client: c, now: fixedNow,
+    options: { ...options, windows: ['realtime','week'] } });
+  const { realtime, week } = result.products[0].windows;
+  assert.equal(realtime.rankChange, 0);
+  assert.equal(realtime.gmv.lo, 75000);
+  assert.equal(realtime.gmv.hi, 100000);
+  assert.equal(realtime.clicks.lo, 1000);
+  assert.equal(realtime.clicks.hi, 2500);
+  assert.equal(realtime.rankProduct.priceBand, '4.92-43.92');
+  assert.equal(week.rankProduct.priceBand, '5-45');
+  assert.equal(week.rankProduct.imageUrl, 'https://example.com/product.png');
+  assert.equal(realtime.rankProduct.topVideos[0].title, '实时视频');
+  assert.equal(week.rankProduct.topVideos[0].title, '周榜视频');
+  assert.match(result.csv, /实时视频/);
+  assert.match(result.csv, /周榜视频/);
+});

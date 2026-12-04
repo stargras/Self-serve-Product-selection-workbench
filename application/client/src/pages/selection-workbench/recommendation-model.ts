@@ -1,6 +1,12 @@
 // Recommendation data is an observation, never an automatic launch decision.
 // This module has no DOM, storage, clock, or network side effects.
 import { parseFlagship } from './rule-mapper.ts';
+import {
+  getRankProductDisplay,
+  parseRankPriceBand,
+  type RankBand,
+  type RankProductDisplay,
+} from './rank-product.ts';
 
 export type MetricWindow = 'realtime' | 'day' | 'week' | 'month';
 export type Criterion =
@@ -31,7 +37,9 @@ export interface Conditions {
   category: string;
   min: string;
   max: string;
+  /** Metric display basis for 客单价; the price range filter does not use it. */
   priceBasis: PriceBasis;
+  /** Kept for saved pool/report history; the price range filter ignores it. */
   includeBand: boolean;
   excludeFlagship: boolean;
   window: MetricWindow;
@@ -164,6 +172,30 @@ export function metricValue(
     );
   }
   return null;
+}
+
+/**
+ * Product price band used by the recommendation price range.
+ *
+ * It is the same value the product card shows for the selected window: the
+ * window's `rankProduct.priceBand` (single value or interval) parsed by the
+ * card contract. Only when the card has no price band value at all may an
+ * older import's exact 客单价 stand in, then its legacy interval field. A
+ * display that exists but cannot be parsed yields no comparable price instead
+ * of borrowing another field or another window, and a missing value never
+ * becomes 0.
+ */
+export function recommendationPriceRange(
+  row: any,
+  window: MetricWindow = 'week',
+): RankBand | null {
+  if (!row || typeof row !== 'object') return null;
+  const display = getRankProductDisplay(row, window);
+  if (display.priceBand) return display.priceBand;
+  if (display.priceBandSource !== 'missing') return null;
+  const exact = range(row.price, 'exact-price', '元');
+  if (exact) return { lo: exact.lo, hi: exact.hi };
+  return parseRankPriceBand(row.priceBand).band;
 }
 
 /** Only imported category values may become homepage filters. */
@@ -322,6 +354,7 @@ export interface FilterDiagnostics {
   unknownFlagship: number;
   missingPrice: number;
   priceOutOfRange: number;
+  /** The band is only partly inside the range (crosses a filled bound). */
   uncertainPrice: number;
   duplicateCount: number;
   errors: string[];
@@ -377,27 +410,24 @@ export function filterCandidates<T extends Candidate>(
       diagnostics.excludedFlagship++;
       continue;
     }
+    // The recommendation range compares the product price band the card
+    // actually shows; the old estimated-price path keeps its own contract.
     const price = hasPrice
-      ? metricValue(
-          item.row,
-          'price',
-          conditions.window,
-          conditions.priceBasis,
-          conditions.includeBand,
-        )
+      ? conditions.priceBasis === 'estimated'
+        ? metricValue(item.row, 'price', conditions.window, 'estimated')
+        : recommendationPriceRange(item.row, conditions.window)
       : null;
     if (hasPrice) {
       if (!price) {
         diagnostics.missingPrice++;
         continue;
       }
-      const lower = min ?? 0,
-        upper = max ?? Infinity;
-      if (price.hi < lower || price.lo > upper) {
+      // Closed containment: equal endpoints match; only filled bounds compare.
+      if ((min !== null && price.hi < min) || (max !== null && price.lo > max)) {
         diagnostics.priceOutOfRange++;
         continue;
       }
-      if (price.lo < lower || price.hi > upper) {
+      if ((min !== null && price.lo < min) || (max !== null && price.hi > max)) {
         diagnostics.uncertainPrice++;
         continue;
       }
@@ -418,11 +448,11 @@ export function filterCandidates<T extends Candidate>(
     );
   if (diagnostics.missingPrice)
     diagnostics.notes.push(
-      `${diagnostics.missingPrice}款缺少所选价格口径，未计入当前价格范围。`,
+      `${diagnostics.missingPrice}款缺少可比较的商品价格（价格带或客单价），未计入当前价格范围；缺失不当作0。`,
     );
   if (diagnostics.uncertainPrice)
     diagnostics.notes.push(
-      `${diagnostics.uncertainPrice}款价格区间跨越筛选边界，未确认匹配。`,
+      `${diagnostics.uncertainPrice}款商品价格区间未完整落入所选范围，未计为匹配。`,
     );
   if (conditions.priceBasis === 'estimated')
     diagnostics.notes.push(
@@ -507,8 +537,11 @@ export interface ReportProduct {
     label: string;
     begin: string;
     end: string;
+    timezone: string;
     statsEnd: string;
   };
+  /** Window-scoped product fields (price band, shop, image, source link, videos). */
+  productView: RankProductDisplay;
   metrics: Record<Criterion, string>;
   dailyTrend: ObservedTrendPoint[];
   reasons: string[];
@@ -597,7 +630,8 @@ export function buildReport(input: ReportInput): RecommendationReport {
     const conditions = { ...entry.conditions },
       window = conditions.window;
     const observed = row.compassWindows?.[window],
-      period = observed?.window ?? {};
+      period = observed?.window ?? {},
+      productView = getRankProductDisplay(row, window);
     const values = Object.fromEntries(
       RANK_OPTIONS.map(({ value }) => [
         value,
@@ -680,7 +714,7 @@ export function buildReport(input: ReportInput): RecommendationReport {
       name: text(row.name) || '未命名商品',
       source: text(row.source) || text(row.sourceKey) || '来源待核',
       productId: text(row.productId),
-      url: safeLink(row.url),
+      url: productView.detailUrl || safeLink(row.url),
       category: text(row.category),
       // The reference pool survives later imports: never borrow the report's
       // current dataset label for an older product snapshot.
@@ -693,11 +727,13 @@ export function buildReport(input: ReportInput): RecommendationReport {
       direction: entry.direction,
       period: {
         window,
-        label: windowLabel(window),
+        label: text(period.label) || windowLabel(window),
         begin: text(period.begin),
         end: text(period.end),
+        timezone: text(period.timezone),
         statsEnd: text(row.statsEnd),
       },
+      productView,
       metrics,
       dailyTrend,
       reasons: unique(reasons),
@@ -721,6 +757,7 @@ export function buildReport(input: ReportInput): RecommendationReport {
       '新上榜仅是平台标记，不是首次上榜日期，也不证明新品；排名变化保留平台原值，方向口径需核实。',
       '近7天榜单汇总不等于逐日曲线；本报告不补造增长趋势、同款搜索结果、利润或上线结论。',
       '销量、GMV等以各商品所示来源和窗口为准；不同窗口、截止日期或平台口径不直接横比。',
+      '价格范围按商品卡片所示商品价格带（含单值与区间）完整落入判断：只比较实际填写的上下限，商品下限不低于所填下限、商品上限不高于所填上限才算符合，等于端点也符合；缺价不当作0，价格带不写入客单价，也不替代实际成交数据。',
       ...(products.some(product => product.datasetMode === 'demo')
         ? ['报告含虚构演示数据，已逐品标注；演示指标不能作为真实经营依据。']
         : input.datasetMode === 'demo'
@@ -747,9 +784,9 @@ function conditionText(conditions: Conditions): string {
   return [
     conditions.category || '类目不限',
     windowLabel(conditions.window),
-    `${conditions.priceBasis === 'estimated' ? '估计成交均价' : '精确客单价'}：${conditions.min || '不限'}–${conditions.max || '不限'}`,
-    conditions.includeBand && conditions.priceBasis === 'exact'
-      ? '允许完整落入范围的价格区间（待核价）'
+    `商品价格范围：${conditions.min || '不限'}–${conditions.max || '不限'}`,
+    conditions.priceBasis === 'estimated'
+      ? '指标价格口径：估计成交均价（仅展示与排序）'
       : '',
     conditions.excludeFlagship
       ? '排除已识别旗舰店，未知保留待核'
@@ -795,9 +832,29 @@ export function reportMarkdown(report: RecommendationReport): string {
       '',
       `原参考标准：${md(criterionLabel(product.criterion))}（${product.direction === 'asc' ? '升序' : '降序'}）`,
       '',
-      `统计范围：${md(product.period.label)}；${md(product.period.begin || '起始日期待核')} 至 ${md(product.period.end || '截止日期待核')}`,
+      `统计范围：${md(product.period.label)}；${md(product.period.begin || '起始日期待核')} 至 ${md(product.period.end || '截止日期待核')}；时区：${md(product.period.timezone || '未提供')}`,
       '',
       `原表统计截止：${md(product.period.statsEnd || '未提供，不能用报告日期代替')}`,
+      '',
+      `店铺：${md(product.productView.shopName || '未提供')}`,
+      '',
+      `商品价格带：${md(product.productView.priceBandText)}（罗盘原始区间，仅作参考，不是精确客单价或成交金额）`,
+      '',
+      `商品图：${md(product.productView.imageUrl || '未提供')}`,
+      '',
+      `商品详情链接：${md(product.productView.detailUrl || '未提供有效链接')}${product.productView.detailUrlNeedsPermission ? '（需罗盘登录权限）' : ''}`,
+      '',
+      `榜单原文：排名 ${md(product.productView.rankText)}；排名变化原值 ${md(product.productView.rankChangeText)}（不推断方向）；新上榜 ${md(product.productView.newOnRankText)}；短视频用户支付金额 ${md(product.productView.gmvText)}；短视频点击次数 ${md(product.productView.clicksText)}；短视频成交件数 ${md(product.productView.qtyText)}；带货视频数 ${md(product.productView.videosText)}`,
+      '',
+      `带货短视频：${
+        product.productView.videoLinks.length
+          ? product.productView.videoLinks
+              .map((video, videoIndex) =>
+                `${videoIndex + 1}. ${video.url || '原始数据无可识别链接'}`,
+              )
+              .join('；')
+          : '未提供'
+      }`,
       '',
       '| 指标 | 来源数据 |',
       '| --- | --- |',

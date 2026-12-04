@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { ShopBrowser } from './shop-browser.mjs';
 import { readFile } from 'node:fs/promises';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
@@ -43,8 +44,7 @@ async function bodyJson(req) {
 }
 export async function createCollectorServer({ config, loadConfig = async () => config,
   collector = collectWithLease, cache = new DetailCache(new URL('./.local/detail-cache.json', import.meta.url)),
-  categories = null, pagePath = new URL('../index.html', import.meta.url),
-  pairNow = Date.now, pairTtlMs = 180000 } = {}) {
+  categories = null, shopBrowser = new ShopBrowser(), pairNow = Date.now, pairTtlMs = 180000 } = {}) {
   if (!categories) categories = flattenCategories(JSON.parse(await readFile(new URL('./data/categories.json', import.meta.url), 'utf8')).data.cate_list);
   const token = config.accessToken || randomBytes(32).toString('base64url');
   const jobs = new Map(); let activeJob = null;
@@ -71,8 +71,13 @@ export async function createCollectorServer({ config, loadConfig = async () => c
   });
   const scriptJson = value => JSON.stringify(value).replaceAll('<', '\\u003c');
   const ownHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
-  for (const interfaces of Object.values(networkInterfaces())) for (const address of interfaces ?? [])
-    ownHosts.add(address.family === 'IPv6' ? `[${address.address}]` : address.address);
+  // Loopback listeners do not need permission to enumerate network adapters.
+  if (config.host === '0.0.0.0' || config.host === '::') {
+    for (const interfaces of Object.values(networkInterfaces())) {
+      for (const address of interfaces ?? [])
+        ownHosts.add(address.family === 'IPv6' ? `[${address.address}]` : address.address);
+    }
+  }
   function publicJob(job) {
     return { id: job.id, state: job.state, platform: runtimePlatform(), progress: job.progress,
       startedAt: job.startedAt, finishedAt: job.finishedAt, error: job.error ?? null,
@@ -192,44 +197,56 @@ export async function createCollectorServer({ config, loadConfig = async () => c
         return sendJson(res, 200, session.status === 'approved' ? pairingMessage(session) : { status: 'cancelled' });
       }
       if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-        const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
-        if (!local) return sendJson(res, 403, { error: { code: 'LOCAL_PAGE_ONLY', message: '本机工作台请在采集电脑上打开；外部工作台通过配对后的数据接口连接。' } });
-        // Pairing token is only embedded for a loopback user opening this service's own page.
-        const meta = `<meta name="collector-token" content="${token}">`;
-        const html = (await readFile(pagePath, 'utf8')).replace('</head>', meta + '</head>');
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
-          'Content-Security-Policy': "frame-ancestors 'none'" }); return res.end(html);
+        return sendJson(res, 200, {service:'selection-compass-collector', message:'请在最新版选品工作台的「数据与采集」中连接店铺。'});
       }
-      if (req.method === 'GET' && url.pathname === '/collector-client.js') {
-        res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' });
-        return res.end(await readFile(new URL('../collector-client.js', import.meta.url)));
+      if (req.method === 'GET' && url.pathname === '/api/status') {
+        return sendJson(res, 200, { service: 'selection-compass-collector', version: 1 });
       }
       if (!url.pathname.startsWith('/api/')) return sendJson(res, 404, { error: { code: 'NOT_FOUND', message: '接口不存在。' } });
       if (!tokenEqual(req.headers.authorization?.replace(/^Bearer /, ''), token))
-        return sendJson(res, 401, { error: { code: 'PAIRING_REQUIRED', message: '采集服务连接口令无效，请从本机服务入口打开工作台，或输入目标服务口令。' } });
+        return sendJson(res, 401, { error: { code: 'PAIRING_REQUIRED', message: '本机配对已失效，请在最新版工作台重新连接本机服务。' } });
       if (req.headers['x-workbench-client'] !== '1')
         return sendJson(res, 400, { error: { code: 'INVALID_CLIENT', message: '缺少客户端标识。' } });
+      if (url.pathname.startsWith('/api/shop-browser/')) {
+        if (!isLoopback(req) || !isAllowedPairOrigin(origin, config.allowedOrigins))
+          return sendJson(res,403,{error:{code:'ORIGIN_DENIED',message:'请从已配对的最新版工作台操作。'}});
+        const action = url.pathname.slice('/api/shop-browser/'.length);
+        if (req.method === 'GET' && action === 'status')
+          return sendJson(res,200,await shopBrowser.status(origin));
+        if (req.method === 'POST' && ['open','confirm','collect'].includes(action)) {
+          const input = await bodyJson(req);
+          if (!input || Array.isArray(input) || typeof input !== 'object')
+            throw new CollectionError('INVALID_REQUEST','请求参数无效。');
+          if (action === 'open') return sendJson(res,200,await shopBrowser.open(origin));
+          if (action === 'confirm') return sendJson(res,200,await shopBrowser.confirm(origin,input.shopName));
+          if (activeJob) return sendJson(res,409,{error:{code:'BUSY',message:'请等待当前采集任务完成。'}});
+          const cancel = new AbortController();
+          res.on('close',()=>cancel.abort());
+          return sendJson(res,200,await shopBrowser.collect(origin,input,cancel.signal));
+        }
+        return sendJson(res,404,{error:{code:'NOT_FOUND',message:'此店铺操作不存在。'}});
+      }
       if (url.pathname === '/api/health' && req.method === 'GET') {
         const latest = await loadConfig();
         return sendJson(res, 200, { version: 1, platform: runtimePlatform(), runtime: process.platform,
           // 可选能力声明：旧服务不返回 capabilities，前端据此拦截起始页>1 并提示升级。不含任何凭据。
-          capabilities: { pageRange: { supported: true, minPage: MIN_PAGE, maxPage: MAX_PAGE } },
+          capabilities: { shopBrowser: { version: 1 }, pageRange: { supported: true, minPage: MIN_PAGE, maxPage: MAX_PAGE } },
           accounts: latest.accounts.map(account => {
             let missing = [];
             try { validateAccount(account); } catch (error) { missing = [error.message]; }
             return { id: account.id, name: account.name || account.id, ready: !missing.length, notices: missing };
-          }), activeJobId: activeJob?.id ?? null });
+          }), activeJobId: activeJob?.id ?? (shopBrowser.busy ? 'shop-browser' : null) });
       }
       if (url.pathname === '/api/categories' && req.method === 'GET')
         return sendJson(res, 200, { version: 1, categories, snapshot: true });
       if (url.pathname === '/api/jobs' && req.method === 'POST') {
-        if (activeJob) return sendJson(res, 409, { error: { code: 'BUSY', message: '已有采集任务在运行，请完成或取消后再启动。' }, job: publicJob(activeJob) });
+        if (activeJob || shopBrowser.busy) return sendJson(res, 409, { error: { code: 'BUSY', message: '已有采集任务在运行，请完成或取消后再启动。' }, job: activeJob ? publicJob(activeJob) : null });
         const options = await bodyJson(req), latest = await loadConfig();
         const account = latest.accounts.find(a => a.id === options.accountId);
         if (!account) throw new CollectionError('ACCOUNT_MISSING', '未找到授权店铺，请在本机配置 accounts。');
         validateAccount(account); validateOptions(options, categories);
         // Reading the request/config yields to other requests; claim the task only after that work.
-        if (activeJob) return sendJson(res, 409, { error: { code: 'BUSY', message: '已有采集任务在运行，请完成或取消后再启动。' }, job: publicJob(activeJob) });
+        if (activeJob || shopBrowser.busy) return sendJson(res, 409, { error: { code: 'BUSY', message: '已有采集任务在运行，请完成或取消后再启动。' }, job: activeJob ? publicJob(activeJob) : null });
         const job = { id: randomUUID(), state: 'running', startedAt: new Date().toISOString(), progress: {},
           controller: new AbortController(), result: null };
         while (jobs.size >= 20) jobs.delete(jobs.keys().next().value);
@@ -264,12 +281,23 @@ export async function createCollectorServer({ config, loadConfig = async () => c
       sendJson(res, error instanceof CollectionError ? 400 : 500, { error: safeError(error) });
     }
   });
-  return { server, token, stop: () => activeJob?.controller.abort() };
+  return { server, token, stop: () => { activeJob?.controller.abort(); return shopBrowser.close(); } };
 }
 export async function main() {
   await initConfig();
-  const config = await readConfig(), { server, stop } = await createCollectorServer({ config, loadConfig: readConfig });
-  server.on('error', error => console.error(error.code === 'EADDRINUSE' ? '采集服务端口被占用，请修改配置中的 port。' : '采集服务启动失败。'));
+  let config = await readConfig();
+  if (process.argv.includes('--miaoda')) {
+    const { configureMiaodaSession } = await import('./miaoda-session.mjs');
+    try { config = await configureMiaodaSession(config); }
+    catch (error) { console.error(error.message); process.exitCode = 1; return; }
+  }
+  const { server, stop } = await createCollectorServer({ config, loadConfig: readConfig });
+  server.on('error', error => {
+    process.exitCode = 1;
+    console.error(error.code === 'EADDRINUSE'
+      ? '采集端口已占用。如有旧服务，请回到旧终端按 Control+C，再重新启动本服务。'
+      : '采集服务启动失败：' + error.code);
+  });
   server.listen(config.port, config.host, () => {
     const host = config.host === '::1' ? '[::1]' : config.host === 'localhost' ? 'localhost' : '127.0.0.1';
     const url = `http://${host}:${config.port}`;
@@ -277,7 +305,8 @@ export async function main() {
     console.log(`授权店铺配置：${fileURLToPath(configPath())}；修改后无需重启账号配置。`);
     if (process.argv.includes('--open')) {
       const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open';
-      const args = process.platform === 'win32' ? ['/c', 'start', '', url] : [url];
+      const workbench = 'https://bytedance.doubaoapps.com/app/app_17jrh3sqy5f';
+      const args = process.platform === 'win32' ? ['/c', 'start', '', workbench] : [workbench];
       const child = spawn(command, args, { stdio: 'ignore' }); child.on('error', () => {});
     }
   });
