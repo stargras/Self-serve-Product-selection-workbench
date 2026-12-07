@@ -50,6 +50,8 @@ def build(platform, output, cache, pw):
         installer = "Install-Mac.command" if mac else "Install-Windows.cmd"
         raw = (HERE / installer).read_text(encoding="utf-8")
         write(z, installer, raw if mac else raw.replace("\n", "\r\n"), 0o755)
+        if not mac:
+            write(z, "WindowsShortcut.cs", (HERE / "WindowsShortcut.cs").read_bytes())
         write(z, "install.mjs", (HERE / "install.mjs").read_bytes())
         write(z, "payload/desktop.mjs", (HERE / "desktop.mjs").read_bytes())
         write(z, "使用说明.txt", (HERE / "操作说明.txt").read_bytes())

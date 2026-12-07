@@ -33,33 +33,60 @@ with tempfile.TemporaryDirectory() as temp:
                COLLECTOR_DESKTOP_PORT=str(port), COLLECTOR_DESKTOP_NO_OPEN="1")
     install = ["/bin/bash", "Install-Mac.command"] if mac else ["cmd.exe", "/d", "/c", "Install-Windows.cmd"]
     pid_file = root / "service.pid"
+    def stop_service():
+        if not pid_file.exists():
+            return
+        pid = int(pid_file.read_text())
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        for _ in range(100):
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                    time.sleep(0.1)
+            except OSError:
+                break
+        pid_file.unlink(missing_ok=True)
+
     try:
         subprocess.run(install, cwd=extracted, env=env, check=True, timeout=45)
         with urlopen(f"http://127.0.0.1:{port}/api/status", timeout=4) as response:
             assert json.load(response)["service"] == "selection-compass-collector"
-        pid = int(pid_file.read_text())
         shortcut = shortcuts / ("选品工作台.app" if mac else "选品工作台.lnk")
         assert shortcut.exists(), shortcut
         release, = (root / "versions").iterdir()
         runtime = release / ("node" if mac else "node.exe")
         subprocess.run([str(runtime), "-e", "require('./collector/node_modules/playwright-core').chromium.name()"],
                        cwd=release, env=env, check=True, timeout=10)
-        if mac:
-            subprocess.run([str(shortcut / "Contents/MacOS/launch")], env=env, check=True, timeout=12)
+        def open_shortcut():
+            if mac:
+                subprocess.run([str(shortcut / "Contents/MacOS/launch")], env=env, check=True, timeout=15)
+            else:
+                command = (
+                    "$ErrorActionPreference='Stop';"
+                    "$p=Start-Process -FilePath $env:SMOKE_LINK -PassThru;"
+                    "if ($p -and !$p.WaitForExit(15000)){exit 2};"
+                    "if ($p){exit $p.ExitCode}"
+                )
+                subprocess.run(["powershell.exe", "-NoProfile", "-Command", command],
+                               env=dict(env, SMOKE_LINK=str(shortcut)), check=True, timeout=20)
+
+        stop_service()
+        open_shortcut()
+        for _ in range(100):
+            try:
+                with urlopen(f"http://127.0.0.1:{port}/api/status", timeout=1) as response:
+                    if json.load(response)["service"] == "selection-compass-collector" and pid_file.exists():
+                        break
+            except OSError:
+                pass
+            time.sleep(0.1)
         else:
-            subprocess.run(["powershell.exe", "-NoProfile", "-Command",
-                "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:SMOKE_LINK);"
-                "if(!(Test-Path $s.TargetPath) -or !(Test-Path $s.WorkingDirectory)){exit 2};"
-                "$p=Start-Process $s.TargetPath -ArgumentList $s.Arguments -WorkingDirectory $s.WorkingDirectory -Wait -PassThru;exit $p.ExitCode"],
-                env=dict(env, SMOKE_LINK=str(shortcut)), check=True, timeout=20)
-        assert int(pid_file.read_text()) == pid
-        print("PASS: install, bundled browser library, desktop launcher and reuse on", platform.platform())
+            raise AssertionError("The desktop shortcut did not start the local collector")
+        restarted = int(pid_file.read_text())
+        open_shortcut()
+        assert int(pid_file.read_text()) == restarted
+        print("PASS: install, browser library, cold launch and process reuse on", platform.platform())
     finally:
-        if pid_file.exists():
-            os.kill(int(pid_file.read_text()), signal.SIGTERM)
-            for _ in range(30):
-                try:
-                    with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                        time.sleep(0.1)
-                except OSError:
-                    break
+        stop_service()

@@ -1,7 +1,11 @@
 name: Desktop collector packages
 on:
   push:
-    tags: ['collector-desktop-v1.1.0']
+    branches: [main]
+    tags: ['collector-desktop-v1.1.1']
+    paths:
+      - 'local-collector/**'
+      - '.github/workflows/desktop-collector.yml'
 permissions:
   contents: read
 jobs:
@@ -31,6 +35,7 @@ jobs:
           path: packages/*.zip
           compression-level: 0
   release:
+    if: github.ref == 'refs/tags/collector-desktop-v1.1.1'
     needs: package
     runs-on: ubuntu-latest
     permissions:
@@ -49,4 +54,4 @@ jobs:
         run: |
           cd packages
           sha256sum selection-collector-*.zip > SHA256SUMS.txt
-          gh release create "$TAG" --verify-tag --title '选品工作台 · Windows / Mac 本机采集服务 1.1.0' --notes '下载对应系统的 ZIP，完整解压并运行 Install-Mac.command 或 Install-Windows.cmd。安装完成后，在工作台连接本机服务。安装包包含 x64 和 ARM64 运行时。' selection-collector-*.zip SHA256SUMS.txt
+          gh release create "$TAG" --verify-tag --title '选品工作台 · Windows / Mac 本机采集服务 1.1.1' --notes '下载对应系统的 ZIP，完整解压并运行 Install-Mac.command 或 Install-Windows.cmd。安装完成后，在工作台连接本机服务。安装包包含 x64 和 ARM64 运行时。' selection-collector-*.zip SHA256SUMS.txt

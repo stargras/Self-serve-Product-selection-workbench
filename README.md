@@ -9,7 +9,7 @@
 
 ## 工作台版本与回滚
 
-当前源码包含 2026-12-07 保存的 Windows / Mac 安装入口和本仓库的下载地址。标签 `collector-desktop-v1.1.0` 对应双平台安装包，`miaoda-v72-20261204` 对应 12 月 4 日的 V72 草稿。可用 `git switch --detach <标签>` 查看对应版本。
+当前源码包含 2026-12-07 保存的 Windows / Mac 安装入口和本仓库的下载地址。标签 `collector-desktop-v1.1.1` 对应双平台安装包，`miaoda-v72-20261204` 对应 12 月 4 日的 V72 草稿。可用 `git switch --detach <标签>` 查看对应版本。
 
 今日推荐大盘支持按商品完整价格区间筛选和导出全部匹配商品，小盘可生成八章报告。新版工作台内可以连接本机服务、授权店铺并载入罗盘短视频榜。店铺会话和业务数据保存在用户自己的设备上。
 
@@ -28,7 +28,7 @@
 
 ### 安装 Windows 或 Mac 采集服务
 
-在工作台「数据与采集」选择电脑系统，点击「下载安装包」。[Windows 安装包](https://github.com/stargras/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.0/selection-collector-windows.zip) · [Mac 安装包](https://github.com/stargras/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.0/selection-collector-macos.zip)
+在工作台「数据与采集」选择电脑系统，点击「下载安装包」。[Windows 安装包](https://github.com/stargras/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.1/selection-collector-windows.zip) · [Mac 安装包](https://github.com/stargras/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.1/selection-collector-macos.zip)
 
 完整解压并双击 Install-Windows.cmd 或 Install-Mac.command，完成后返回网页连接本机服务。日常打开桌面快捷方式（Windows）或个人“应用程序”中的「选品工作台」（Mac），会自动启动或复用本机服务。两种安装包均内置 x64 和 ARM64 运行时。店铺登录使用 Chrome，Windows 也支持 Edge。安装目录和卸载方法见 [使用说明](local-collector/desktop/操作说明.txt)。
 

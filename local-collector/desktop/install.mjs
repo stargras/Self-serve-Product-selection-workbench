@@ -41,23 +41,24 @@ function windowsShortcut(release) {
   const powershell = path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe');
   const command = [
     "$ErrorActionPreference = 'Stop'",
-    "$shell = New-Object -ComObject WScript.Shell",
+    "Add-Type -TypeDefinition ([IO.File]::ReadAllText($env:SELECTION_SHORTCUT_SOURCE))",
     "$desktop = if ($env:COLLECTOR_SHORTCUT_DIR) { $env:COLLECTOR_SHORTCUT_DIR } else { [Environment]::GetFolderPath('DesktopDirectory') }",
-    "$lnk = $shell.CreateShortcut((Join-Path $desktop '选品工作台.lnk'))",
-    "$lnk.TargetPath = $env:SELECTION_POWERSHELL",
-    "$lnk.WorkingDirectory = $env:SELECTION_RELEASE",
-    "$lnk.Arguments = '-NoProfile -NonInteractive -WindowStyle Hidden -Command \"& .\\node.exe .\\desktop.mjs\"'",
-    "$lnk.WindowStyle = 7", "$lnk.Save()",
+    "$link = [IO.Path]::Combine($desktop, $env:SELECTION_SHORTCUT_NAME)",
+    "[SelectionWorkbenchShortcut]::Create($link, $env:SELECTION_POWERSHELL, $env:SELECTION_RELEASE)",
   ].join('; ');
-  const result = spawnSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', command], {
-    env: { ...process.env, SELECTION_RELEASE: release, SELECTION_POWERSHELL: powershell }, stdio: 'inherit', windowsHide: true,
+  const result = spawnSync(powershell, ['-STA', '-NoProfile', '-NonInteractive', '-Command', command], {
+    env: {
+      ...process.env, SELECTION_RELEASE: release, SELECTION_POWERSHELL: powershell,
+      SELECTION_SHORTCUT_SOURCE: path.join(source, 'WindowsShortcut.cs'), SELECTION_SHORTCUT_NAME: title + '.lnk',
+    },
+    stdio: 'inherit', windowsHide: true,
   });
   if (result.error || result.status !== 0) throw Error('无法创建桌面快捷方式。请确认当前用户的桌面目录可写。');
   return '桌面上的选品工作台';
 }
 
 await mkdir(versions, { recursive: true, mode: 0o700 });
-const release = await mkdtemp(path.join(versions, '1.1.0-'));
+const release = await mkdtemp(path.join(versions, '1.1.1-'));
 let linked = false;
 try {
   await cp(path.join(source, 'payload'), release, { recursive: true });
