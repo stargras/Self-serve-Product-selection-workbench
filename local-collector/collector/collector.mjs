@@ -6,12 +6,8 @@ import { ORIGIN, ENDPOINTS, REFERER, WINDOWS, chinaDate, windowRange, quotePlus,
   trendQuery, metricsOf, baseInfo, estimatedPrice, parseBasic, parseWeek, parseRealtime, compareFourHours,
   productsToCsv, number } from './protocol.mjs';
 
-export class CollectionError extends Error {
-  constructor(code, message, details = {}) { super(message); this.name = 'CollectionError'; this.code = code; this.details = details; }
-}
-// 罗盘短视频榜单可采范围固定为第 1–20 页；第 3–20 页用于挖掘潜力股。
-export const MIN_PAGE = 1;
-export const MAX_PAGE = 20;
+import { CollectionError, MIN_PAGE, MAX_PAGE } from './service-contract.mjs';
+export { CollectionError, MIN_PAGE, MAX_PAGE };
 // 旧合同 maxPages 历史上限，仅用于兼容只传 maxPages 的旧客户端；新起止页合同严格 1–20。
 export const LEGACY_MAX_PAGES = 100;
 // 解析页码范围：新合同（startPage/endPage）严格 1–20 且起始≤结束；旧合同（仅 maxPages）从第 1 页起。

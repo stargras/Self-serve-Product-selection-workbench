@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir, chmod } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
-import { CollectionError } from './collector.mjs';
+import { CollectionError } from './service-contract.mjs';
 export const DEFAULT_CONFIG = new URL('./.local/config.json', import.meta.url);
 export function configPath() { return process.env.COLLECTOR_CONFIG ? pathToFileURL(resolve(process.env.COLLECTOR_CONFIG)) : DEFAULT_CONFIG; }
 export async function initConfig(path = configPath()) {

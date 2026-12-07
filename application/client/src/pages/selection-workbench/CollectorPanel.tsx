@@ -18,7 +18,17 @@ const CollectorPanel = () => {
             尚未连接
           </span>
         </div>
-        <div className="controls">
+        <div className="controls collector-connect-actions">
+          <div className="field collector-platform-field">
+            <label htmlFor="collector-platform">电脑系统</label>
+            <select id="collector-platform" defaultValue="mac">
+              <option value="windows">Windows</option>
+              <option value="mac">Mac</option>
+            </select>
+          </div>
+          <button id="collector-desktop-download" className="btn small" type="button">
+            下载安装包
+          </button>
           <button id="collector-pair" className="btn small" type="button">
             连接本机服务
           </button>
@@ -34,6 +44,9 @@ const CollectorPanel = () => {
             独立预览
           </button>
         </div>
+        <p className="subtle collector-install-note">
+          解压安装后，打开“选品工作台”，再连接本机服务。
+        </p>
         <p id="collector-env-note" className="subtle">
           「独立预览」只解除页面嵌入（iframe）限制；仍连不上时，先确认本机服务已启动、地址端口正确、来源已加入白名单。
         </p>
@@ -122,13 +135,6 @@ const CollectorPanel = () => {
           <summary>高级设置（一般无需修改）</summary>
 
           <div className="row">
-            <div className="field">
-              <label htmlFor="collector-platform">采集服务</label>
-              <select id="collector-platform" defaultValue="mac">
-                <option value="mac">Mac 本地服务</option>
-                <option value="windows">Windows 服务</option>
-              </select>
-            </div>
             <div className="field">
               <label htmlFor="collector-endpoint">服务地址</label>
               <Input

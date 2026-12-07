@@ -1,0 +1,20 @@
+选品工作台 · 本机采集服务 1.1.0
+
+首次安装
+完整解压 ZIP。Mac 双击 Install-Mac.command；Windows 双击 Install-Windows.cmd。
+安装到当前用户目录。支持 Intel / Apple 芯片 Mac 与 x64 / ARM64 Windows。
+安装包自带运行环境。登录罗盘使用本机 Chrome；Windows 缺少 Chrome 时使用 Edge。
+服务只监听 127.0.0.1:8766。只接受此工作台正式版和对应开发预览的配对申请，由你在本机确认。
+若系统或公司的设备策略阻止未签名安装包，请由设备管理员批准发行包。
+
+日常使用
+首次安装完成后回到网页，选择对应系统，点击「连接本机服务」。
+之后可直接打开「选品工作台」：Mac 在个人“应用程序”，Windows 在桌面。
+启动入口会准备采集服务并打开正式工作台；开发预览用户可回到原来的预览页配对。
+按提示打开罗盘，确认店铺后采集。重新安装保留本机登录资料。
+
+卸载
+退出登录或重启电脑后，移除启动入口和安装目录。
+Mac：~/Applications/选品工作台.app；~/Library/Application Support/SelectionWorkbench
+Windows：桌面上的「选品工作台」快捷方式；%LOCALAPPDATA%\SelectionWorkbench
+安装目录的 data 子目录包含罗盘登录状态；需要下次复用时请保留。

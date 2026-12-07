@@ -1,4 +1,5 @@
 import { completeCollectorCsv } from './collector-csv.ts';
+import { COLLECTOR_DESKTOP_DOWNLOADS, initialCollectorPlatform } from './collector-desktop.ts';
 import { automaticCollectionRange, categoryChoices, categoryGroups, collectionScopeNote, fillMissingCollectionCategory, type CollectionSource } from './collector-presentation.ts';
 import {
   COLLECTOR_HEADER_CLIENT,
@@ -338,8 +339,9 @@ export function initCollector(): () => void {
   const savedSettings = readConnectionSettings();
   if (savedSettings) {
     el.endpoint.value = savedSettings.endpoint;
-    el.platform.value = savedSettings.platform;
   }
+  el.platform.value = initialCollectorPlatform(savedSettings?.platform, navigator);
+  const desktopDownload = document.getElementById('collector-desktop-download');
 
   // 开发重挂载/组件重新挂载：同端点与系统的本页内存连接直接复用并重新 health/status 核对，
   // 不要求重填口令，也不自动确认授权；真实页面刷新后内存为空，仍需重新配对。
@@ -1354,6 +1356,11 @@ export function initCollector(): () => void {
     void connect();
   };
   const onPairClick = (): void => startPairing();
+  const onDesktopDownloadClick = (): void => {
+    const platformValue: string = el.platform.value;
+    if (!isCollectorPlatform(platformValue)) return;
+    window.open(COLLECTOR_DESKTOP_DOWNLOADS[platformValue], '_blank', 'noopener,noreferrer');
+  };
   const onCancelPairClick = (): void => {
     endPairingWait(pairRun, '已取消本机配对，可重新连接或改用手动口令连接。', false);
   };
@@ -1412,6 +1419,7 @@ export function initCollector(): () => void {
   const onJsonClick = (): void => download('json');
   const onCsvClick = (): void => download('csv');
 
+  desktopDownload?.addEventListener('click', onDesktopDownloadClick);
   el.platform.addEventListener('change', onPlatformChange);
   el.endpoint.addEventListener('input', onEndpointInput);
   el.endpoint.addEventListener('change', onEndpointChange);
@@ -1436,6 +1444,7 @@ export function initCollector(): () => void {
     controller?.abort();
     unregister?.();
     disposeShopBrowser();
+    desktopDownload?.removeEventListener('click', onDesktopDownloadClick);
     el.platform.removeEventListener('change', onPlatformChange);
     el.endpoint.removeEventListener('input', onEndpointInput);
     el.endpoint.removeEventListener('change', onEndpointChange);

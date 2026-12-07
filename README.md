@@ -26,7 +26,13 @@
 | CSV 导入 | 不依赖在线采集器 |
 | GitHub | 管理代码与测试；不会自动发布妙搭，也不备份业务数据 |
 
-### 每日在线采集
+### 安装 Windows 或 Mac 采集服务
+
+在工作台「数据与采集」选择电脑系统，点击「下载安装包」。[Windows 安装包](https://github.com/zweixin798/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.0/selection-collector-windows.zip) · [Mac 安装包](https://github.com/zweixin798/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.0/selection-collector-macos.zip)
+
+完整解压并双击 Install-Windows.cmd 或 Install-Mac.command，完成后返回网页连接本机服务。日常打开桌面快捷方式（Windows）或个人“应用程序”中的「选品工作台」（Mac），会自动启动或复用本机服务。两种安装包均内置 x64 和 ARM64 运行时。店铺登录使用 Chrome，Windows 也支持 Edge。安装目录和卸载方法见 [使用说明](local-collector/desktop/操作说明.txt)。
+
+### 从源码启动采集服务
 
 1. 首次使用先运行 `npm install --prefix local-collector/collector`。Mac 使用新版妙搭时双击 `local-collector/启动妙搭联调-Mac.command` 并按提示确认来源。其他启动入口为：Mac 双击 `local-collector/collector/启动采集-Mac.command`；Windows 双击同目录的 `启动采集-Windows.cmd`。也可在仓库根目录运行 `npm run collector:start`。
 2. 保留启动终端，打开妙搭工作台右上方“数据与采集 → 在线采集”。

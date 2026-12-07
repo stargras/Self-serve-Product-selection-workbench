@@ -1,0 +1,52 @@
+name: Desktop collector packages
+on:
+  push:
+    tags: ['collector-desktop-v1.1.0']
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            platform: macos
+          - os: windows-latest
+            platform: windows
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python local-collector/desktop/build.py --platform ${{ matrix.platform }} --output packages --cache download-cache
+      - run: python local-collector/desktop/smoke.py packages/selection-collector-${{ matrix.platform }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: collector-${{ matrix.platform }}
+          path: packages/*.zip
+          compression-level: 0
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: collector-*
+          path: packages
+          merge-multiple: true
+      - name: Publish both verified installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd packages
+          sha256sum selection-collector-*.zip > SHA256SUMS.txt
+          gh release create "$TAG" --verify-tag --title '选品工作台 · Windows / Mac 本机采集服务 1.1.0' --notes '下载对应系统的 ZIP，完整解压并运行 Install-Mac.command 或 Install-Windows.cmd。安装完成后，在工作台连接本机服务。安装包包含 x64 和 ARM64 运行时。' selection-collector-*.zip SHA256SUMS.txt

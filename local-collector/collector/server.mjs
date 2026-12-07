@@ -5,8 +5,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { spawn } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { validateAccount, validateOptions, CollectionError, DetailCache, MIN_PAGE, MAX_PAGE } from './collector.mjs';
-import { collectWithLease } from './lease.mjs';
+import { CollectionError, MIN_PAGE, MAX_PAGE } from './service-contract.mjs';
 import { flattenCategories } from './protocol.mjs';
 import { initConfig, readConfig, configPath } from './config.mjs';
 
@@ -43,8 +42,13 @@ async function bodyJson(req) {
   catch { throw new CollectionError('INVALID_REQUEST', '请求 JSON 无效。'); }
 }
 export async function createCollectorServer({ config, loadConfig = async () => config,
-  collector = collectWithLease, cache = new DetailCache(new URL('./.local/detail-cache.json', import.meta.url)),
+  collector, cache, browserOnly = false,
   categories = null, shopBrowser = new ShopBrowser(), pairNow = Date.now, pairTtlMs = 180000 } = {}) {
+  const legacy = browserOnly ? null : await import('./collector.mjs');
+  if (legacy) {
+    collector ??= (await import('./lease.mjs')).collectWithLease;
+    cache ??= new legacy.DetailCache(new URL('./.local/detail-cache.json', import.meta.url));
+  }
   if (!categories) categories = flattenCategories(JSON.parse(await readFile(new URL('./data/categories.json', import.meta.url), 'utf8')).data.cate_list);
   const token = config.accessToken || randomBytes(32).toString('base64url');
   const jobs = new Map(); let activeJob = null;
@@ -231,20 +235,21 @@ export async function createCollectorServer({ config, loadConfig = async () => c
         return sendJson(res, 200, { version: 1, platform: runtimePlatform(), runtime: process.platform,
           // 可选能力声明：旧服务不返回 capabilities，前端据此拦截起始页>1 并提示升级。不含任何凭据。
           capabilities: { shopBrowser: { version: 1 }, pageRange: { supported: true, minPage: MIN_PAGE, maxPage: MAX_PAGE } },
-          accounts: latest.accounts.map(account => {
+          accounts: browserOnly ? [] : latest.accounts.map(account => {
             let missing = [];
-            try { validateAccount(account); } catch (error) { missing = [error.message]; }
+            try { legacy.validateAccount(account); } catch (error) { missing = [error.message]; }
             return { id: account.id, name: account.name || account.id, ready: !missing.length, notices: missing };
           }), activeJobId: activeJob?.id ?? (shopBrowser.busy ? 'shop-browser' : null) });
       }
       if (url.pathname === '/api/categories' && req.method === 'GET')
         return sendJson(res, 200, { version: 1, categories, snapshot: true });
       if (url.pathname === '/api/jobs' && req.method === 'POST') {
+        if (browserOnly) return sendJson(res, 400, { error: { code: 'SHOP_BROWSER_REQUIRED', message: '请通过工作台的店铺授权窗口采集。' } });
         if (activeJob || shopBrowser.busy) return sendJson(res, 409, { error: { code: 'BUSY', message: '已有采集任务在运行，请完成或取消后再启动。' }, job: activeJob ? publicJob(activeJob) : null });
         const options = await bodyJson(req), latest = await loadConfig();
         const account = latest.accounts.find(a => a.id === options.accountId);
         if (!account) throw new CollectionError('ACCOUNT_MISSING', '未找到授权店铺，请在本机配置 accounts。');
-        validateAccount(account); validateOptions(options, categories);
+        legacy.validateAccount(account); legacy.validateOptions(options, categories);
         // Reading the request/config yields to other requests; claim the task only after that work.
         if (activeJob || shopBrowser.busy) return sendJson(res, 409, { error: { code: 'BUSY', message: '已有采集任务在运行，请完成或取消后再启动。' }, job: activeJob ? publicJob(activeJob) : null });
         const job = { id: randomUUID(), state: 'running', startedAt: new Date().toISOString(), progress: {},

@@ -149,6 +149,11 @@ dialog{width:min(680px,calc(100% - 28px));max-height:90vh;padding:22px;border:1p
 .collector-form{display:grid;gap:14px;margin-top:12px}
 .collector-conn{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:var(--white);border:1px solid var(--line)}
 .collector-conn-status{display:flex;align-items:center;gap:10px}
+.collector-connect-actions{flex-wrap:wrap;gap:8px;min-width:0}
+.collector-platform-field{display:flex;align-items:center;gap:8px}
+.collector-platform-field select{width:auto;min-width:110px}
+.collector-install-note{flex-basis:100%;margin:0}
+@media(max-width:680px){.collector-connect-actions{width:100%}.collector-platform-field{flex-basis:100%}}
 .collector-conn-text{font-size:13px;color:var(--ink);font-weight:600}
 .collector-main{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .collector-main .field{margin-bottom:0}

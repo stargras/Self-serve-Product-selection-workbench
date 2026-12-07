@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { CollectionError } from './collector.mjs';
+import { CollectionError } from './service-contract.mjs';
 import { band, chinaDate, productsToCsv, windowRange } from './protocol.mjs';
 import { readShopPage } from './shop-page.mjs';
 
@@ -10,7 +10,7 @@ const labels = { realtime: '实时', day: '近1天', week: '近7天', month: '�
 const fail = (code, msg) => { throw new CollectionError(code, msg); };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fingerprint = s => JSON.stringify(s.rows.map(r => [r.productId,r.name,r.shopName,r.pay,r.clicks,r.rank]));
-const profile = fileURLToPath(new URL('./.local/shop-browser-profile/', import.meta.url));
+const profile = process.env.COLLECTOR_PROFILE_DIR || fileURLToPath(new URL('./.local/shop-browser-profile/', import.meta.url));
 
 async function launch() {
   let chromium;
@@ -22,10 +22,15 @@ async function launch() {
   }
   await mkdir(profile, {recursive:true,mode:0o700});
   try {
-    return await chromium.launchPersistentContext(profile, { channel:'chrome', headless:false, chromiumSandbox:true,
-      viewport:null, timeout:20000, acceptDownloads:false });
+    const options = { headless: false, chromiumSandbox: true, viewport: null, timeout: 20000, acceptDownloads: false };
+    try {
+      return await chromium.launchPersistentContext(profile, { ...options, channel: 'chrome' });
+    } catch (error) {
+      if (process.platform !== 'win32' || !/not found|doesn.t exist/i.test(error.message)) throw error;
+      return await chromium.launchPersistentContext(profile + '-edge', { ...options, channel: 'msedge' });
+    }
   } catch {
-    fail('SHOP_BROWSER_START','无法打开专用 Chrome。请确认已安装 Google Chrome，并关闭占用同一采集配置目录的窗口后重试。');
+    fail('SHOP_BROWSER_START','无法打开罗盘浏览器。请安装 Chrome（Windows 也可使用 Edge），并关闭占用该采集目录的窗口后重试。');
   }
 }
 function metric(text) {
