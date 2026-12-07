@@ -2,14 +2,14 @@
 
 本仓库保存妙搭选品工作台和罗盘本机采集器，用于后续按轮修改、查看差异和恢复版本。
 
-远端基线：[baseline/v0.3-20261128](https://github.com/zweixin798/Self-serve-Product-selection-workbench/tree/baseline/v0.3-20261128)，提交 `d4d662d`。原本地归档标签为 `baseline-v0.3-20261128`。来源为 `miaoda-customer-handoff-v03-20261126.zip`。
+远端基线：[baseline/v0.3-20261128](https://github.com/stargras/Self-serve-Product-selection-workbench/tree/baseline/v0.3-20261128)，提交 `d4d662d`。原本地归档标签为 `baseline-v0.3-20261128`。来源为 `miaoda-customer-handoff-v03-20261126.zip`。
 
 完整基线已保存到此仓库；原本地与远端提交编号不同，文件树哈希一致。后续从远端 `main` 建立工作分支，见 [GitHub 同步记录](docs/baseline/GITHUB_SYNC.md)。
 这是交付包快照，不代表已核实 11 月 28 日线上应用或用户电脑的最新状态。原交付包没有 Git 历史，本仓库建立新的初始提交；历史云端提交仅记录在来源说明中。
 
-## 当前版本 V72
+## 工作台版本与回滚
 
-源码来自妙搭 2026-12-04 16:19 的「精简价格与旗舰店提示」草稿。标签 `miaoda-v72-20261204` 保存本次版本，执行 `git switch --detach miaoda-v72-20261204` 可查看或恢复该版本的代码。
+当前源码包含 2026-12-07 保存的 Windows / Mac 安装入口和本仓库的下载地址。标签 `collector-desktop-v1.1.0` 对应双平台安装包，`miaoda-v72-20261204` 对应 12 月 4 日的 V72 草稿。可用 `git switch --detach <标签>` 查看对应版本。
 
 今日推荐大盘支持按商品完整价格区间筛选和导出全部匹配商品，小盘可生成八章报告。新版工作台内可以连接本机服务、授权店铺并载入罗盘短视频榜。店铺会话和业务数据保存在用户自己的设备上。
 
@@ -28,7 +28,7 @@
 
 ### 安装 Windows 或 Mac 采集服务
 
-在工作台「数据与采集」选择电脑系统，点击「下载安装包」。[Windows 安装包](https://github.com/zweixin798/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.0/selection-collector-windows.zip) · [Mac 安装包](https://github.com/zweixin798/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.0/selection-collector-macos.zip)
+在工作台「数据与采集」选择电脑系统，点击「下载安装包」。[Windows 安装包](https://github.com/stargras/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.0/selection-collector-windows.zip) · [Mac 安装包](https://github.com/stargras/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.0/selection-collector-macos.zip)
 
 完整解压并双击 Install-Windows.cmd 或 Install-Mac.command，完成后返回网页连接本机服务。日常打开桌面快捷方式（Windows）或个人“应用程序”中的「选品工作台」（Mac），会自动启动或复用本机服务。两种安装包均内置 x64 和 ARM64 运行时。店铺登录使用 Chrome，Windows 也支持 Edge。安装目录和卸载方法见 [使用说明](local-collector/desktop/操作说明.txt)。
 

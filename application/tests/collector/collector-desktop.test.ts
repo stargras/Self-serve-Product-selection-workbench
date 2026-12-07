@@ -14,7 +14,7 @@ test('无上次选择时识别Windows和Mac', () => {
 });
 
 test('下载使用指定的固定发布路径', () => {
-  const release: string = 'https://github.com/zweixin798/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.0/';
+  const release: string = 'https://github.com/stargras/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.0/';
   assert.equal(COLLECTOR_DESKTOP_DOWNLOADS.windows, `${release}selection-collector-windows.zip`);
   assert.equal(COLLECTOR_DESKTOP_DOWNLOADS.mac, `${release}selection-collector-macos.zip`);
 });

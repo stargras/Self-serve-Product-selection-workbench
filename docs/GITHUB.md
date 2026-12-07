@@ -2,7 +2,7 @@
 
 ## 首次推送
 
-当前已导入私有仓库 `zweixin798/Self-serve-Product-selection-workbench`；基线提交为 `d4d662d88fdd2d677a906069efe9f3078af2988e`，另有 `baseline/v0.3-20261128` 分支。下面首次导入步骤保留供迁移到其他空仓库参考，不要对现有仓库重复执行或强推。
+当前公开仓库为 `stargras/Self-serve-Product-selection-workbench`；基线提交为 `d4d662d88fdd2d677a906069efe9f3078af2988e`，另有 `baseline/v0.3-20261128` 分支。下面首次导入步骤保留供迁移到其他空仓库参考，不要对现有仓库重复执行或强推。
 
 正常后续开发应先用自己有权限的 GitHub 账号克隆远端，再从 `main` 建立工作分支。原归档 bundle 与远端的文件内容一致，但提交历史不同，不应直接将原 bundle 的 `main` 推送覆盖远端。
 
@@ -20,7 +20,7 @@ git tag --list
 如果已在原本的本地 Git 仓库中，跳过上面的恢复步骤。目标**空仓库**确定后再执行；将占位符替换为实际地址：
 
 ```bash
-git remote add origin <目标私有仓库地址>
+git remote add origin <目标仓库地址>
 git remote -v
 git push -u origin main
 git push origin baseline-v0.3-20261128

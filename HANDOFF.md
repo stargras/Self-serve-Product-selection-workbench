@@ -5,7 +5,7 @@
 - 用户已同意先整理 GitHub 基线，详细产品修改意见尚待提供。
 - 本轮不实施会议反馈中的页面、规则、深挖或 ROI 流程调整。
 - 来源：2026-11-26 v0.3 客户交付包；没有核实用户电脑或线上是否存在更晚的未归档修改。
-- GitHub 私有仓库：`zweixin798/Self-serve-Product-selection-workbench`。完整基线已导入 `main`，并保留 `baseline/v0.3-20261128` 分支。
+- 历史基线来源为 `zweixin798/Self-serve-Product-selection-workbench`，当前发布仓库为 `stargras/Self-serve-Product-selection-workbench`。完整基线已导入 `main`，并保留 `baseline/v0.3-20261128` 分支。
 - 远端基线提交：`d4d662d88fdd2d677a906069efe9f3078af2988e`；目录树与原本地提交 `f7a6dcfce99316f6c3f0f765ce9d9a5f08a2afe8` 完全一致。
 - 原本地标签 `baseline-v0.3-20261128` 保留在先前 Git bundle 中；远端保存的是同内容基线分支，不冒充已上传原标签。通过 GitHub 连接导入形成新的远端提交历史，后续以远端 `main` 为开发起点。
 - 不关联此前的 Herhyme 仓库，这是独立的选品平台项目。

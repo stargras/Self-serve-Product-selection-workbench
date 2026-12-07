@@ -1,6 +1,6 @@
 # GitHub 同步记录
 
-目标私有仓库：https://github.com/zweixin798/Self-serve-Product-selection-workbench
+首次归档使用的仓库：https://github.com/zweixin798/Self-serve-Product-selection-workbench
 
 用户在基线归档完成后提供该仓库地址，授权将已整理基线保存到此仓库。本轮未修改业务源码或部署应用。
 
