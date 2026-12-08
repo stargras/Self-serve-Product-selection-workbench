@@ -7,6 +7,11 @@ import {
 } from 'react';
 import {
   ArrowDownUp,
+  CalendarDays,
+  LayoutDashboard,
+  ListFilter,
+  Package,
+  Store,
   ArrowRight,
   BarChart3,
   Check,
@@ -48,7 +53,6 @@ import {
   type MetricWindow,
 } from './recommendation-model';
 import './recommendation.css';
-import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { getRankProductDisplay } from './rank-product';
 import { recommendationMarketCsv } from './recommendation-market-csv';
 import {
@@ -66,6 +70,7 @@ import ServiceReportView from './service-report/ServiceReportView';
 import { buildServiceReport } from './service-report/model';
 import { serviceReportCsv, serviceReportMarkdown } from './service-report/markdown';
 import { isServiceReport, type ServiceReport } from './service-report/types';
+import './workbench-studio.css';
 
 type PoolEntry = {
   key: string;
@@ -224,6 +229,18 @@ export default function RecommendationWorkspace() {
   const [reportHistory, setReportHistory] = useState(false);
   const [hasAdvanced, setHasAdvanced] = useState(false);
   const [showRank, setShowRank] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const marketRef = useRef<HTMLElement>(null);
+  const poolRef = useRef<HTMLElement>(null);
+
+  function goToSection(target: 'overview' | 'market' | 'pool') {
+    setShowRank(false);
+    const ref = target === 'overview' ? headingRef : target === 'market' ? marketRef : poolRef;
+    requestAnimationFrame(() => {
+      ref.current?.focus({ preventScroll: true });
+      ref.current?.scrollIntoView({ block: 'start' });
+    });
+  }
   const windowChosenByUser = useRef(false);
   const previousImportRevision = useRef<number | null>(null);
   const detailDialog = useRef<HTMLDialogElement>(null);
@@ -554,74 +571,62 @@ export default function RecommendationWorkspace() {
     ),
   ];
   return (
-    <main className="rec-workspace">
-      <div className="compass-home" hidden={showRank} inert={showRank}>
-        <header className="rec-topbar">
-        <UniversalLink className="rec-brand" to="#recommendation-market">
-          <span>
-            <Layers3 />
-          </span>
-          <b>
-            选品工作台
-          </b>
-        </UniversalLink>
+    <main className="rec-workspace studio-frame">
+      <header className="rec-topbar studio-rail">
+        <button className="rec-brand" type="button" onClick={() => goToSection('market')}>
+          <span><Layers3 aria-hidden="true" /></span>
+          <b>选品工作台</b>
+        </button>
         <nav aria-label="工作台工具">
-          <button type="button" onClick={() => recommendationBridge.openData()}>
-            <Database />
-            数据与采集
+          <button type="button" aria-current={!showRank ? 'page' : undefined}
+            onClick={() => goToSection('overview')}>
+            <LayoutDashboard />今日选品
           </button>
-          <button
-            type="button"
+          <button type="button" aria-current={showRank ? 'page' : undefined}
+            aria-label="打开罗盘短视频榜对照视图"
+            onClick={() => snapshot.data ? setShowRank(true) : recommendationBridge.openData('collect')}>
+            <BarChart3 />罗盘短视频榜
+          </button>
+          <button type="button" onClick={() => recommendationBridge.openData()}>
+            <Database />数据与采集
+          </button>
+          <button type="button"
             onClick={() => {
+              setShowRank(false);
               setReportHistory(true);
               setReport(null);
-            }}
-          >
-            <FileText />
-            报告记录{reports.length > 0 && <em>{reports.length}</em>}
+            }}>
+            <FileText />报告记录{reports.length > 0 && <em>{reports.length}</em>}
           </button>
-          <button
-            type="button"
-            onClick={() => recommendationBridge.openHistory()}
-          >
-            <History />
-            选品记录
+          <button type="button" onClick={() => recommendationBridge.openHistory()}>
+            <History />选品记录
           </button>
         </nav>
       </header>
+      <div className="compass-home studio-content" hidden={showRank} inert={showRank}>
       <section className="rec-heading">
-        <div>
-          <h1>今日选品</h1>
+        <h1 ref={headingRef} tabIndex={-1}>今日选品</h1>
+        <time className="rec-date">
+          <CalendarDays aria-hidden="true" />
+          {new Date().toLocaleDateString('zh-CN', {
+            timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', weekday: 'long',
+          })}
+        </time>
+      </section>
+      <section className="studio-overview" aria-label="选品概况">
+        <div className="studio-stat"><span className="studio-stat-icon"><Package /></span>
+          <div><span>本批数据</span><strong>{snapshot.data?.rows.length ?? '—'}</strong></div>
         </div>
-        <div className="rec-heading-actions">
-          <div className="rec-rank-entry">
-          <button
-            type="button"
-            className="rec-primary"
-            aria-label="打开罗盘短视频榜对照视图"
-            onClick={() => {
-              if (!snapshot.data) {
-                recommendationBridge.openData('collect');
-                return;
-              }
-              setShowRank(true);
-            }}
-          >
-            <BarChart3 />
-            罗盘短视频榜
-          </button>
-
-          </div>
-          <div className="rec-date">
-          <span>
-            {new Date().toLocaleDateString('zh-CN', {
-              timeZone: 'Asia/Shanghai',
-              month: 'long',
-              day: 'numeric',
-            })}
-          </span>
-          </div>
-        </div>
+        <button type="button" className="studio-stat" onClick={() => goToSection('market')}>
+          <span className="studio-stat-icon"><ListFilter /></span>
+          <span><span>大盘匹配</span><strong>{run ? filtered.items.length : '—'}</strong></span>
+          <ChevronRight className="studio-stat-link" />
+        </button>
+        <button type="button" className="studio-stat" onClick={() => goToSection('pool')}>
+          <span className="studio-stat-icon"><FolderCheck /></span>
+          <span><span>我的小盘</span><strong>{pool.length}</strong></span>
+          <ChevronRight className="studio-stat-link" />
+        </button>
       </section>
       <form
         className="rec-filter"
@@ -630,6 +635,7 @@ export default function RecommendationWorkspace() {
           generate();
         }}
       >
+        <h2 className="studio-filter-title"><SlidersHorizontal aria-hidden="true" />推荐条件</h2>
         <label className="rec-category">
           <span>本批商品类目</span>
           <select
@@ -758,6 +764,8 @@ export default function RecommendationWorkspace() {
         <section
           className="rec-market"
           id="recommendation-market"
+          ref={marketRef}
+          tabIndex={-1}
           aria-label="推荐大盘"
         >
           <div className="rec-section-heading">
@@ -838,7 +846,8 @@ export default function RecommendationWorkspace() {
             </div>
           )}
           {run && (
-            <div className="rec-scope">
+            <details className="rec-scope">
+              <summary>筛选口径与数据范围</summary>
               <span>
                 {displayConditions.category || '全部类目'} · 商品价格{' '}
                 {displayConditions.min === ''
@@ -878,7 +887,7 @@ export default function RecommendationWorkspace() {
                 {windowDates.length > 1 &&
                   ' 含不同统计日期，逐品核对后再比较。'}
               </span>}
-            </div>
+            </details>
           )}
           {!run ? (
             <div className="rec-empty">
@@ -975,7 +984,7 @@ export default function RecommendationWorkspace() {
                         </p>
                         <h3 title={item.row.name}>{item.row.name}</h3>
                         <p className="rec-shop">
-                          {display.shopName || '店铺未提供'}
+                          <Store aria-hidden="true" />{display.shopName || '店铺未提供'}
                         </p>
                         <RankProductId display={display} />
                       </div>
@@ -1062,7 +1071,7 @@ export default function RecommendationWorkspace() {
             </>
           )}
         </section>
-        <aside className="rec-pool" aria-label="小盘细筛">
+        <aside className="rec-pool" aria-label="小盘细筛" ref={poolRef} tabIndex={-1}>
           <div className="rec-section-heading">
             <div>
               <h2>
