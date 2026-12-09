@@ -58,7 +58,7 @@ function windowsShortcut(release) {
 }
 
 await mkdir(versions, { recursive: true, mode: 0o700 });
-const release = await mkdtemp(path.join(versions, '1.1.1-'));
+const release = await mkdtemp(path.join(versions, '1.1.2-'));
 let linked = false;
 try {
   await cp(path.join(source, 'payload'), release, { recursive: true });

@@ -1,4 +1,4 @@
-选品工作台 · 本机采集服务 1.1.1
+选品工作台 · 本机采集服务 1.1.2
 
 首次安装
 完整解压 ZIP。Mac 双击 Install-Mac.command；Windows 双击 Install-Windows.cmd。

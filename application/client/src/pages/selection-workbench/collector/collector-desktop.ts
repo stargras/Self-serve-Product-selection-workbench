@@ -2,9 +2,9 @@ import type { CollectorPlatform } from './collector-types';
 
 export const COLLECTOR_DESKTOP_DOWNLOADS: Record<CollectorPlatform, string> = {
   windows:
-    'https://github.com/stargras/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.1/selection-collector-windows.zip',
+    'https://github.com/stargras/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.2/selection-collector-windows.zip',
   mac:
-    'https://github.com/stargras/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.1/selection-collector-macos.zip',
+    'https://github.com/stargras/Self-serve-Product-selection-workbench/releases/download/collector-desktop-v1.1.2/selection-collector-macos.zip',
 };
 
 export function initialCollectorPlatform(

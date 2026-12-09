@@ -153,11 +153,19 @@
 }
 
 .selection-workbench .shop-browser-form input,
-.selection-workbench .shop-browser-form [data-slot='select-trigger'] {
+.selection-workbench .shop-browser-form select {
   border-radius: 8px;
   border-color: #d5ddd6;
   background: #fffefa;
   font-size: 14px;
+}
+
+.selection-workbench .shop-browser-form select {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border-style: solid;
+  border-width: 1px;
 }
 
 .selection-workbench .shop-browser-sr {

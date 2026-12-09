@@ -60,6 +60,36 @@ export function pageResult(pages, key, date, shopName) {
       reports:[{window:key,categoryName:pages[0].category,startPage:1,endPage:pages.length,pageSequence:pages.map(p=>p.page),
         collected:products.length,rangeComplete:true,fullRankCovered:!bounded}],warnings:[]}};
 }
+async function selectRankPage(page, number) {
+  const selector = number === 1 ? '.aurora-pagination-item-1:visible' : '.aurora-pagination-next:visible';
+  try {
+    await page.locator(selector).press('Enter', { timeout: 8000 });
+  } catch {
+    fail('RANK_PAGINATION_UNAVAILABLE', `无法切换到罗盘第 ${number} 页。请在官方窗口确认分页控件可用后重试。`);
+  }
+}
+
+function sameCategory(left, right) {
+  const category = value => value.trim().replace(/\s+\/\s+全部$/u, '');
+  return category(left) === category(right);
+}
+
+async function restoreRankCategory(page, category) {
+  // 罗盘给不同榜单各自保存类目。只有带空格的斜杠才是层级分隔符，如「五金/工具」是一个名称。
+  const path = category.split(/\s+\/\s+/u);
+  const menus = page.locator('.aurora-cascader-menu:visible');
+  try {
+    await page.locator('.aurora-cascader:visible').click({ timeout: 5000 });
+    for (const [level, name] of path.entries()) {
+      await menus.nth(level).getByTitle(name, { exact: true }).click({ timeout: 5000 });
+    }
+  } catch {
+    fail('RANK_CATEGORY_UNAVAILABLE', `短视频榜未能选中「${category}」。请在罗盘短视频榜选择行业类目后重试。`);
+  } finally {
+    if (await menus.count().catch(() => 0)) await page.keyboard.press('Escape').catch(() => {});
+  }
+}
+
 export class ShopBrowser {
   constructor(start = launch) { this.start=start; this.context=null; this.owner=''; this.approved=''; this.busy=false; }
   async exclusive(action) {
@@ -124,16 +154,48 @@ export class ShopBrowser {
         }
         return s;
       };
-      const ready=async(expectedPage,previous='',category='')=>{
+      const ids = new Set();
+      const ready=async(expectedPage,previous='',category='',departedIds=null)=>{
         const until=Date.now()+18000;
+        let stableIds = null;
+        let stableSince = 0;
+        let invalidIds = false;
+        let overlap = false;
         while(Date.now()<until) {
           const s=await verify();
-          if(category && s.category!==category) fail('RANK_CHANGED','采集中类目发生变化，请重新采集。');
-          if(s.board && s.windowKey===windowKey && !s.busy && (s.page===expectedPage || (expectedPage===1 && s.empty)) &&
-            (s.rows.length || s.empty) && (!previous || fingerprint(s)!==previous)) return {...s,page:expectedPage};
+          const categoryMatches = !category || sameCategory(s.category, category);
+          if (!categoryMatches && expectedPage > 1) fail('RANK_CHANGED','采集中类目发生变化，请重新采集。');
+          const matches = s.board && s.windowKey===windowKey && !s.busy &&
+            categoryMatches &&
+            (s.page===expectedPage || (expectedPage===1 && s.empty)) &&
+            (s.rows.length || s.empty) && (!previous || fingerprint(s)!==previous);
+          if (matches) {
+            const pageIds = s.rows.map(row => row.productId);
+            // 页码会先于表格内容更新，用榜单名次和上一页的条数一起确认新页。
+            const ranksMatch = s.rows.every((row, index) => row.rank === ids.size + index + 1);
+            const sizeMatches = expectedPage === 1 || !s.hasNext || s.rows.length === pages[0].rows.length;
+            overlap = ranksMatch && pageIds.some(id => ids.has(id));
+            invalidIds = pageIds.some(id => !id || ids.has(id)) || new Set(pageIds).size !== pageIds.length;
+            const signature = JSON.stringify(pageIds);
+            if (ranksMatch && sizeMatches && !invalidIds && signature !== departedIds) {
+              if (signature !== stableIds) stableSince = Date.now();
+              stableIds = signature;
+              if (Date.now() - stableSince >= 650) return {...s,page:expectedPage};
+            } else {
+              stableIds = null;
+            }
+          } else {
+            stableIds = null;
+            overlap = false;
+            invalidIds = false;
+          }
           await sleep(220);
         }
-        fail('RANK_NOT_READY','罗盘尚未显示可核对的新榜单，请检查官方窗口中的权限、验证提示或加载状态后重试。');
+        if (overlap) {
+          fail('RANK_PAGE_OVERLAP', `罗盘第 ${expectedPage} 页与前页出现相同商品，无法确认一份完整榜单。请稍后重采，或选择已结束的统计窗口。`);
+        }
+        if (invalidIds) fail('RANK_CHANGED',`罗盘第 ${expectedPage} 页持续显示重复或缺失的商品标识，请刷新官方榜单后重试。`);
+        fail('RANK_NOT_READY',`罗盘第 ${expectedPage} 页尚未显示可核对的新榜单，请检查官方窗口中的权限、验证提示或加载状态后重试。`);
       };
       let before=await verify(), changed=false;
       if (!before.board) {
@@ -143,17 +205,44 @@ export class ShopBrowser {
       if(await period.getAttribute('aria-selected',{timeout:8000})!=='true') {
         await period.click({timeout:8000});changed=true;
       }
+      const switchedView = changed;
       const active=await this.snapshot();
-      if(active.page>1) {await p.locator('.aurora-pagination-item-1').click({timeout:8000});changed=true;}
-      let s=await ready(1,changed && before.rows.length?fingerprint(before):'');
+      let departedIds = null;
+      if (active.page > 1) {
+        if (!changed) departedIds = JSON.stringify(before.rows.map(row => row.productId));
+        await selectRankPage(p, 1);
+        changed = true;
+      }
+      let s=await ready(1,changed && before.rows.length?fingerprint(before):'', '', departedIds);
+      const requestedCategory = initial.category || before.category;
+      if (requestedCategory && !sameCategory(s.category, requestedCategory)) {
+        if (!switchedView) fail('RANK_CHANGED','采集开始前行业类目发生变化，请在工作台刷新后重试。');
+        const previous = s.rows.length ? fingerprint(s) : '';
+        await restoreRankCategory(p, requestedCategory);
+        s = await ready(1, previous, requestedCategory);
+      }
       if(!s.category) fail('CATEGORY_MISSING','罗盘尚未显示行业类目，请在官方榜单选择类目。');
-      const category=s.category, ids=new Set();
-      for(let pageNo=1;pageNo<=maxPages;pageNo++) {
-        if(s.rows.some(r=>!r.productId||ids.has(r.productId))) fail('RANK_CHANGED','榜单商品标识缺失或跨页重复，请重新采集。');
-        s.rows.forEach(r=>ids.add(r.productId));pages.push(s);
-        if(!s.hasNext || pageNo===maxPages) break;
-        await p.locator('.aurora-pagination-next').click({timeout:6000});
-        s=await ready(pageNo+1,fingerprint(s),category);
+      const category=s.category;
+      const readRange = async first => {
+        let current = first;
+        for (let pageNo = 1; pageNo <= maxPages; pageNo++) {
+          current.rows.forEach(row => ids.add(row.productId));
+          pages.push(current);
+          if (!current.hasNext || pageNo === maxPages) break;
+          await selectRankPage(p, pageNo + 1);
+          current = await ready(pageNo + 1, fingerprint(current), category);
+        }
+      };
+      try {
+        await readRange(s);
+      } catch (error) {
+        if (error.code !== 'RANK_PAGE_OVERLAP') throw error;
+        signal?.throwIfAborted();
+        // 实时名次可能在翻页途中更新，只重读一次整批，两个批次不能拼接。
+        ids.clear();
+        pages.length = 0;
+        await selectRankPage(p, 1);
+        await readRange(await ready(1, '', category));
       }
       if(chinaDate()!==date) fail('RANK_CHANGED','采集跨越统计日，请重新采集。');
       return pageResult(pages,windowKey,date,account);

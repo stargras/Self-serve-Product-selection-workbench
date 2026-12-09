@@ -1,8 +1,9 @@
 name: Desktop collector packages
 on:
+  workflow_dispatch:
   push:
     branches: [main]
-    tags: ['collector-desktop-v1.1.1']
+    tags: ['collector-desktop-v1.1.2']
     paths:
       - 'local-collector/**'
       - '.github/workflows/desktop-collector.yml'
@@ -35,7 +36,7 @@ jobs:
           path: packages/*.zip
           compression-level: 0
   release:
-    if: github.ref == 'refs/tags/collector-desktop-v1.1.1'
+    if: github.ref == 'refs/tags/collector-desktop-v1.1.2' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     needs: package
     runs-on: ubuntu-latest
     permissions:
@@ -50,8 +51,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          TAG: collector-desktop-v1.1.2
         run: |
           cd packages
           sha256sum selection-collector-*.zip > SHA256SUMS.txt
-          gh release create "$TAG" --verify-tag --title '选品工作台 · Windows / Mac 本机采集服务 1.1.1' --notes '下载对应系统的 ZIP，完整解压并运行 Install-Mac.command 或 Install-Windows.cmd。安装完成后，在工作台连接本机服务。安装包包含 x64 和 ARM64 运行时。' selection-collector-*.zip SHA256SUMS.txt
+          gh release create "$TAG" --target "$GITHUB_SHA" --title '选品工作台 · Windows / Mac 本机采集服务 1.1.2' --notes '下载对应系统的 ZIP，完整解压并运行 Install-Mac.command 或 Install-Windows.cmd。安装完成后，在工作台连接本机服务。安装包包含 x64 和 ARM64 运行时。' selection-collector-*.zip SHA256SUMS.txt

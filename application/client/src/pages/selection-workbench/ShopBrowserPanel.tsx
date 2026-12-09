@@ -14,17 +14,10 @@ import {
   FormMessage,
 } from '@client/src/components/ui/form';
 import { Input } from '@client/src/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@client/src/components/ui/select';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
-import { COLLECTOR_WINDOWS, WINDOW_LABELS } from './collector/collector-types';
+import { COLLECTOR_WINDOWS, WINDOW_LABELS, isCollectorWindow } from './collector/collector-types';
 import { shopBrowserBridge } from './collector/shop-browser-bridge';
 import type { ShopBrowserState } from './collector/shop-browser-types';
 import { useShopBrowser } from './hooks/useShopBrowser';
@@ -201,7 +194,7 @@ const ShopBrowserPanel = () => {
                 </div>
                 <div>
                   <dt>官方窗口</dt>
-                  <dd>{status.windowKey || '未提供'}</dd>
+                  <dd>{isCollectorWindow(status.windowKey) ? WINDOW_LABELS[status.windowKey] : status.windowKey || '未提供'}</dd>
                 </div>
                 <div>
                   <dt>当前页码</dt>
@@ -290,23 +283,15 @@ const ShopBrowserPanel = () => {
                   render={({ field }) => (
                     <FormItem className="shop-browser-field">
                       <FormLabel>统计窗口</FormLabel>
-                      <Select
-                        value={field.value}
-                        onValueChange={field.onChange}
-                      >
-                        <FormControl>
-                          <SelectTrigger onBlur={field.onBlur}>
-                            <SelectValue placeholder="选择统计窗口" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
+                      <FormControl>
+                        <select {...field}>
                           {COLLECTOR_WINDOWS.map((windowKey) => (
-                            <SelectItem key={windowKey} value={windowKey}>
+                            <option key={windowKey} value={windowKey}>
                               {WINDOW_LABELS[windowKey]}
-                            </SelectItem>
+                            </option>
                           ))}
-                        </SelectContent>
-                      </Select>
+                        </select>
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
