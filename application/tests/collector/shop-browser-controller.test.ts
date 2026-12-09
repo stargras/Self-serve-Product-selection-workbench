@@ -424,6 +424,58 @@ test('采集结束后 status 观察到切店/退出则不载入结果', async ()
   h.controller.dispose();
 });
 
+test('类目与面板、官网或采集报告不一致时保留原批次，同类目的「全部」写法可以载入', async () => {
+  const expected = '智能家居 / 五金/工具';
+  const other = '智能家居 / 家装建材';
+  for (const scenario of ['before', 'after', 'report', 'same']) {
+    let reads = 0;
+    let posts = 0;
+    const h = makeController(async path => {
+      if (path.endsWith('/status')) {
+        reads++;
+        const mismatch = (scenario === 'before' && reads === 2) || (scenario === 'after' && reads === 3);
+        return { ...authorized('甲店'), category: mismatch ? other : expected };
+      }
+      posts++;
+      return { version: 1, name: '甲店短视频榜', csv: '商品名称,商品ID\nA,101', products: [{ name: 'A', productId: '101' }],
+        metadata: { complete: true, reports: [{ categoryName: scenario === 'report' ? other : expected + ' / 全部' }] } };
+    });
+    await h.controller.refresh();
+    const result = h.controller.runCollect({ windowKey: 'realtime', maxPages: 1 });
+    if (scenario === 'same') {
+      assert.equal((await result).collection.categoryLabel, expected + ' / 全部');
+    } else {
+      await assert.rejects(result, error => error instanceof Error && error.message.includes(expected) && error.message.includes(other));
+      assert.equal(h.last().loaded, false);
+      assert.equal(h.controller.getCollectOutcome(), 'failed');
+      assert.equal(posts, scenario === 'before' ? 0 : 1);
+    }
+    h.controller.dispose();
+  }
+});
+
+test('自动刷新同一授权店铺时保留失败原因，手动刷新可恢复', async () => {
+  const clock = new FakeClock();
+  clock.install();
+  const h = makeController(async path => {
+    if (path.endsWith('/collect')) throw new Error('第 18 页的商品重复');
+    return authorized('甲店');
+  });
+  try {
+    h.controller.setVisible(true);
+    await flush();
+    await assert.rejects(h.controller.runCollect({ windowKey: 'realtime', maxPages: 20 }), /第 18 页/);
+    await clock.advance(2500);
+    assert.match(h.last().error, /第 18 页/);
+    assert.match(h.last().notice, /原数据/);
+    await h.controller.refresh();
+    assert.equal(h.last().error, '');
+  } finally {
+    h.controller.dispose();
+    clock.restore();
+  }
+});
+
 test('取消采集只停止前端等待：请求被中止，迟到结果不落地', async () => {
   const h = makeController(async (path, options) => {
     const name = path.split('/').pop();
