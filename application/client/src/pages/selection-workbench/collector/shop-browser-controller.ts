@@ -88,6 +88,13 @@ function isPlain(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+function requireMatchingCategory(expected: string, actual: string): void {
+  const category = (value: string) => value.trim().replace(/\s+\/\s+全部$/u, '');
+  if (expected && actual && category(expected) !== category(actual)) {
+    throw new Error(`所选类目为「${expected}」，罗盘当前为「${actual}」。请在罗盘短视频榜选回目标类目，刷新店铺状态后重新采集。`);
+  }
+}
+
 function messageOf(error: unknown): string {
   if (error instanceof Error && error.message.trim()) return error.message;
   const text = typeof error === 'string' ? error.trim() : '';
@@ -331,7 +338,13 @@ export function createShopBrowserController(
     try {
       const raw = await request<unknown>(SHOP_BROWSER_STATUS_PATH, { signal: abort.signal });
       if (disposed || run !== queryRevision) return;
-      applyStatus(parseShopBrowserStatus(raw));
+      const next = parseShopBrowserStatus(raw);
+      if (config.silent && collectOutcome === 'failed' && error && !stale &&
+          next.state === 'authorized' && next.shopName === authorizedShop) {
+        snapshotStatus = next;
+      } else {
+        applyStatus(next);
+      }
     } catch (caught) {
       if (disposed || run !== queryRevision || isAbortError(caught)) return;
       const message = messageOf(caught);
@@ -544,6 +557,9 @@ export function createShopBrowserController(
       );
       if (disposed || run !== businessRevision) throw abandoned();
       requireSameShop(before, shopName, '提交前');
+      snapshotStatus = before;
+      requireMatchingCategory(current.category, before.category);
+      const expectedCategory = before.category || current.category;
       const raw = await request<unknown>(SHOP_BROWSER_COLLECT_PATH, {
         method: 'POST',
         body: { windowKey: payload.windowKey, maxPages: payload.maxPages },
@@ -551,7 +567,6 @@ export function createShopBrowserController(
         timeoutMs: collectTimeoutMs,
       });
       if (disposed || run !== businessRevision) throw abandoned();
-      const collected = normalizeCollected(raw, payload);
       // 采集结束后再次核对：期间切店/退出则不载入。
       const after = parseShopBrowserStatus(
         await request<unknown>(SHOP_BROWSER_STATUS_PATH, { signal: combined }),
@@ -559,6 +574,8 @@ export function createShopBrowserController(
       if (disposed || run !== businessRevision) throw abandoned();
       requireSameShop(after, shopName, '采集结束后');
       snapshotStatus = after;
+      requireMatchingCategory(expectedCategory, after.category);
+      const collected = normalizeCollected(raw, payload, expectedCategory || after.category);
       stale = false;
       authorizedShop = after.shopName;
       error = '';
@@ -627,6 +644,7 @@ export function createShopBrowserController(
   function normalizeCollected(
     raw: unknown,
     payload: ShopBrowserCollectRequest,
+    category: string,
   ): ShopBrowserCollected {
     if (!isPlain(raw)) throw new Error('本机服务未返回可用的采集结果。');
     if (raw.version !== 1) {
@@ -643,14 +661,22 @@ export function createShopBrowserController(
     // 只做结构归一，不复用本机服务源码，也不补造类目/窗口/指标。
     const imported = parseCollectorImport(JSON.stringify(raw), label);
     const detail = (isPlain(metadata) ? metadata : {}) as CollectorMetadata;
-    const lastStatus = snapshotStatus;
+    let resultCategory = category;
+    if (Array.isArray(detail.reports)) {
+      for (const report of detail.reports) {
+        if (isPlain(report) && typeof report.categoryName === 'string' && report.categoryName.trim()) {
+          requireMatchingCategory(resultCategory, report.categoryName);
+          resultCategory = report.categoryName.trim();
+        }
+      }
+    }
     return {
       name: imported.name,
       csv: imported.csv,
       collection: {
         source: 'compass',
         categoryKey: '',
-        categoryLabel: lastStatus ? lastStatus.category : '',
+        categoryLabel: resultCategory,
         windows: [payload.windowKey],
         date: typeof detail.date === 'string' ? detail.date : '',
         finishedAt: typeof detail.finishedAt === 'string' ? detail.finishedAt : '',
